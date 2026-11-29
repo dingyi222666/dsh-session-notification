@@ -55,6 +55,9 @@
     "clean": "rm -rf lib",
     "release": "tsx scripts/release.ts"
   },
+  "engines": {
+    "dsh": "^0.2.3"
+  },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.2.0-alpha.1",
     "@deepseek-ai/dsh-api-session-controller": "^0.2.3-alpha.2",
