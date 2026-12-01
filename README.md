@@ -109,3 +109,7 @@ None. The plugin is a pure client-side observer over the already-logged session 
 #### KV Cache effect
 
 None; this package neither assembles nor sends provider requests.
+
+## License
+
+[MIT](LICENSE) — © 2026 dingyi222666.
