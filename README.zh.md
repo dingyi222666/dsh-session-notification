@@ -109,3 +109,7 @@ desktop profile（`$DSH_HOME/profiles/desktop`）由桌面应用独占，CLI 会
 #### KV Cache 影响
 
 无；本包既不组装也不发送 provider 请求。
+
+## 许可证
+
+[MIT](LICENSE) — © 2026 dingyi222666。
