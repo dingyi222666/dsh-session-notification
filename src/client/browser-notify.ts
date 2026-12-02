@@ -76,6 +76,19 @@ export function isDesktopShell(): boolean {
 }
 
 /**
+ * The desktop shell's raise-the-window entry, if this shell build exposes one.
+ * Restoring a minimized window is main-process work (`restore` then `show`), so
+ * a page can only request it; `window.focus()` alone leaves a minimized window
+ * minimized. Absent the entry, a click falls back to focusing the page.
+ * @returns a promise of the raise, or undefined when the shell offers no way.
+ */
+function desktopWindowRaise(): (() => Promise<unknown>) | undefined {
+  const target = (globalThis as { dshDesktop?: { window?: { focus?: () => unknown } } }).dshDesktop?.window
+  const focus = target?.focus
+  return typeof focus === 'function' ? () => Promise.resolve(focus.call(target)) : undefined
+}
+
+/**
  * Resolve the current page's own icon (favicon) as an absolute URL, preferring
  * the largest declared one (`apple-touch-icon` over `rel=icon`). `link.href`
  * is the resolved absolute URL, so relative favicon paths need no base work.
@@ -126,14 +139,29 @@ export function showBrowserNotification(
     }
     notification.onclick = () => {
       forget()
-      window.focus()
-      try {
-        onActivate?.()
-      } catch (error) {
-        // A failed navigation must not leave the card stuck on screen.
-        console.warn('[dsh-session-notification] notification click action failed', error)
+      const finish = (): void => {
+        try {
+          onActivate?.()
+        } catch (error) {
+          // A failed navigation must not leave the card stuck on screen.
+          console.warn('[dsh-session-notification] notification click action failed', error)
+        }
+        notification.close()
       }
-      notification.close()
+      // A minimized window ignores window.focus(), so when the desktop shell
+      // offers a raise the navigation waits for it to land. Without one the path
+      // stays synchronous, which keeps the browser's user activation available
+      // to the navigation.
+      const raise = desktopWindowRaise()
+      if (raise === undefined) {
+        window.focus()
+        finish()
+        return
+      }
+      raise().then(finish, (error: unknown) => {
+        console.warn('[dsh-session-notification] the desktop window raise failed', error)
+        finish()
+      })
     }
   }
   const icon = pageIconUrl()
