@@ -71,7 +71,7 @@ function iconUrlOf(link: HTMLLinkElement | null): string | undefined {
  * client code detects it the same way (`dshDesktop` comes from the desktop
  * preload); the main frame always carries it.
  */
-export function isDesktopShell(): boolean {
+function isDesktopShell(): boolean {
   return typeof globalThis !== 'undefined' && 'dshDesktop' in globalThis
 }
 

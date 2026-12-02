@@ -2,8 +2,8 @@
  * Schemastery wire schema for the `dsh-session-notification` settings namespace.
  * Host-half only: the browser scope validates against the serialized wire
  * schema served by the Host, never this module. The schema types the
- * PERSISTED shape — `sound` never stores `custom` (custom audio is resolved
- * at dispatch time from browser-local storage).
+ * PERSISTED shape: it records the choice of `custom` but not the audio
+ * itself, which lives browser-locally and is resolved at dispatch time.
  */
 import z from '@deepseek-ai/schemastery'
 import {
@@ -18,7 +18,7 @@ type PersistedSound = typeof SOUND_IDS[number] | 'custom' | 'none'
 type PersistedTypeSettings = { enabled: boolean; sound: PersistedSound }
 
 /** Persisted section shape, narrowing {@link NotificationSettings}. */
-export type PersistedNotificationSettings = Omit<NotificationSettings, 'types'> & {
+type PersistedNotificationSettings = Omit<NotificationSettings, 'types'> & {
   types: Record<NotificationType, PersistedTypeSettings>
 }
 

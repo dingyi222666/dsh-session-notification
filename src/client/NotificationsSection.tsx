@@ -273,7 +273,6 @@ export function NotificationsSection({
         {KIND_ROWS.map(({ kind, Icon, size, title, desc }) => (
           <TypeRow
             key={kind}
-            kind={kind}
             Icon={Icon}
             iconSize={size}
             title={t(title)}
@@ -299,8 +298,7 @@ export function NotificationsSection({
 }
 
 /** One notification-kind row: icon, copy, preview, picker (Custom included), switch. */
-function TypeRow({ kind, Icon, iconSize, title, desc, type, customUrl, t, onTypeChange, onTest, onUpload }: {
-  kind: NotificationType
+function TypeRow({ Icon, iconSize, title, desc, type, customUrl, t, onTypeChange, onTest, onUpload }: {
   Icon: typeof IconCheckOutlineRegular
   iconSize?: number
   title: string
@@ -343,7 +341,8 @@ function TypeRow({ kind, Icon, iconSize, title, desc, type, customUrl, t, onType
             {t('test.play')}
           </Button>
         )}
-        <SoundMenu value={type.sound} t={t} onSelect={handleSoundSelect} />
+        <SelectMenu t={t} label={t('sound.title')} value={type.sound} options={SOUND_OPTIONS}
+          labels={SOUND_KEY} onSelect={handleSoundSelect} />
         <Switch on={type.enabled} label={title} onChange={(next) => { onTypeChange({ enabled: next }) }} />
       </div>
       <input
@@ -408,45 +407,6 @@ function SelectMenu<Mode extends string>({ t, label, value, options, labels, onS
           onClick={() => { setOpen(current => !current) }}
         >
           {t(labels[value])}
-          <IconChevronDownOutlineRegular className={css.chevron} />
-        </button>
-      )}
-    />
-  )
-}
-
-/** One kind's sound picker (the official Menu). */
-function SoundMenu({ value, onSelect, t }: {
-  value: SoundId
-  onSelect: (sound: SoundId) => void
-  t: (key: NotificationsKey) => string
-}) {
-  const [open, setOpen] = useState(false)
-  return (
-    <Menu
-      open={open}
-      onClose={() => { setOpen(false) }}
-      items={SOUND_OPTIONS.map(sound => ({
-        id: sound,
-        label: t(SOUND_KEY[sound]),
-      }))}
-      selectedId={value}
-      onSelect={(id) => {
-        setOpen(false)
-        onSelect(id as SoundId)
-      }}
-      align="end"
-      portal
-      anchor={(
-        <button
-          type="button"
-          className={css.selector}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          aria-label={t('sound.title')}
-          onClick={() => { setOpen(value => !value) }}
-        >
-          {t(SOUND_KEY[value])}
           <IconChevronDownOutlineRegular className={css.chevron} />
         </button>
       )}

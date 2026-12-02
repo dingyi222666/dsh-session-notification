@@ -47,7 +47,7 @@
   },
   "scripts": {
     "prepare": "yarn run build",
-    "build": "tsc -p tsconfig.build.json && tsdown",
+    "build": "yarn run clean && tsc -p tsconfig.build.json && tsdown",
     "bundle": "tsdown",
     "watch": "tsdown --watch",
     "typecheck": "tsc --noEmit",

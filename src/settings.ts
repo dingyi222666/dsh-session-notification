@@ -111,15 +111,6 @@ export function isSoundId(value: unknown): value is SoundId {
 }
 
 /**
- * Narrow one candidate to a notification kind.
- * @param value - value crossing the settings or wire boundary.
- * @returns whether the value is a notification kind.
- */
-export function isNotificationType(value: unknown): value is NotificationType {
-  return NOTIFICATION_TYPES.some(kind => kind === value)
-}
-
-/**
  * Narrow one candidate to a current-session notification mode.
  * @param value - value crossing the settings or wire boundary.
  * @returns whether the value is a selectable current-session notification mode.

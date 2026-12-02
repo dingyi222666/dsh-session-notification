@@ -16,8 +16,6 @@ import {
 import { browserPermission, type BrowserPermission } from './browser-notify.ts'
 import { readCustomSounds, withCustomSound, type CustomSounds } from './custom-audio.ts'
 
-export type { BrowserPermission } from './browser-notify.ts'
-
 /** Store state mirrored from the preferences scope. */
 export interface NotificationsState {
   /** Scope readiness (`unavailable` = no accepted snapshot — defaults apply). */
