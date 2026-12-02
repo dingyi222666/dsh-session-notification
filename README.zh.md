@@ -90,7 +90,7 @@ desktop profile（`$DSH_HOME/profiles/desktop`）由桌面应用独占，CLI 会
 - `yarn run build` —— 构建浏览器包（`lib/client.js`）与 Node 半区（`lib/index.js`）。
 - `src/client/notification-service.ts` —— 引擎（事件判定）与分发器（开关/音效/通知门控）；`src/client/settings-store.ts` —— 设置栏桥接；`src/client/NotificationsSection.tsx` —— 设置栏 UI；`src/client/sounds.ts` 与 `src/client/custom-audio.ts` —— 内置与自定义音效。
 - `yarn test` —— 行为测试；`yarn run typecheck` —— 类型门禁。
-- dsh 0.2.3：`@deepseek-ai/dsh-*` 类型作为 devDependencies（`^0.2.3-alpha.2`；`@deepseek-ai/cordis` ~4.2.0-alpha.1、`@deepseek-ai/schemastery` ^3.20.0-alpha.1，与 dsh 包的 peer 依赖一致）从 npm 安装，不需要检出路径映射。0.2.3 把会话状态表拆成独立服务 `uiSession.sessionStatus`（由 `@deepseek-ai/dsh-client-ui-session-status` 提供），本插件的 `inject` 因此显式声明该服务——Cordis 会等待注入的服务出现，所以 0.2.3 之前的 dsh 上客户端半区不会激活，最低支持版本随之上调。
+- dsh 0.2.3：`@deepseek-ai/dsh-*` 类型作为 devDependencies（`^0.2.3-alpha.3`；`@deepseek-ai/cordis` ~4.2.0-alpha.2、`@deepseek-ai/schemastery` ^3.20.0-alpha.2，与 dsh 包的 peer 依赖一致）从 npm 安装，不需要检出路径映射。0.2.3 把会话状态表拆成独立服务 `uiSession.sessionStatus`（由 `@deepseek-ai/dsh-client-ui-session-status` 提供），本插件的 `inject` 因此显式声明该服务——Cordis 会等待注入的服务出现，所以 0.2.3 之前的 dsh 上客户端半区不会激活，最低支持版本随之上调。
 - Node 半区改动需要重启 `dsh web`；浏览器包改动重新 `yarn run build` 即可（`--dev` 模式会自动热更新）。
 
 ## 已知限制
