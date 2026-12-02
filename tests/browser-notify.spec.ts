@@ -81,6 +81,49 @@ describe('page icon in browser notifications', () => {
     warn.mockRestore()
   })
 
+  it('waits for the desktop shell to raise the window before navigating', async () => {
+    const focus = vi.spyOn(window, 'focus').mockImplementation(() => {})
+    const order: string[] = []
+    vi.stubGlobal('dshDesktop', {
+      protocolVersion: 1,
+      window: { focus: () => new Promise<void>(resolve => setTimeout(() => { order.push('raise'); resolve() }, 0)) },
+    })
+    const { instances } = stubNotification()
+    expect(showBrowserNotification('t', 'b', 'tag', () => { order.push('activate') })).toBe(true)
+    const notification = instances[0]
+    notification.onclick?.()
+    await vi.waitFor(() => expect(order).toEqual(['raise', 'activate']))
+    expect(focus).not.toHaveBeenCalled()
+    expect(notification.close).toHaveBeenCalledTimes(1)
+    focus.mockRestore()
+  })
+
+  it('keeps the synchronous click path when the shell exposes no window entry', () => {
+    const focus = vi.spyOn(window, 'focus').mockImplementation(() => {})
+    vi.stubGlobal('dshDesktop', { protocolVersion: 1 })
+    const { instances } = stubNotification()
+    const activated = vi.fn()
+    expect(showBrowserNotification('t', 'b', 'tag', activated)).toBe(true)
+    instances[0].onclick?.()
+    expect(focus).toHaveBeenCalledTimes(1)
+    expect(activated).toHaveBeenCalledTimes(1)
+    expect(instances[0].close).toHaveBeenCalledTimes(1)
+    focus.mockRestore()
+  })
+
+  it('navigates and dismisses when the shell raise rejects', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubGlobal('dshDesktop', { protocolVersion: 1, window: { focus: () => Promise.reject(new Error('ipc failed')) } })
+    const { instances } = stubNotification()
+    const activated = vi.fn()
+    expect(showBrowserNotification('t', 'b', 'tag', activated)).toBe(true)
+    instances[0].onclick?.()
+    await vi.waitFor(() => expect(activated).toHaveBeenCalledTimes(1))
+    expect(instances[0].close).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
   it('marks desktop notifications silent so the OS sound does not double ours', () => {
     vi.stubGlobal('dshDesktop', { protocolVersion: 1 })
     const { created } = stubNotification()
