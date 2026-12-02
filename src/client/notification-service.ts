@@ -26,17 +26,14 @@ import type {
 import { NOTIFICATION_TAG_PREFIX } from './browser-notify.ts'
 import type { NotificationMode, NotificationSettings, NotificationType, SoundId } from '../settings.ts'
 
-/** One selectable notification kind (re-export for the settings rows). */
-export type { NotificationType } from '../settings.ts'
-
 /** Minimal structural view of the alpha chat target snapshot (ui-chat ChatSnapshot). */
-export interface ChatViewNode {
+interface ChatViewNode {
   kind: string
   data: unknown
 }
 
 /** Minimal structural view of the chat node store. */
-export interface ChatNodeStoreLike {
+interface ChatNodeStoreLike {
   values(): IterableIterator<ChatViewNode>
 }
 
@@ -246,7 +243,7 @@ export class NotificationEngine {
         continue
       }
       const prevKey = this.pendingKeys.get(id)
-      if (prevKey === undefined || prevKey !== facts.key) {
+      if (prevKey !== facts.key) {
         this.raise(facts.kind, id, facts.detail)
       }
       this.pendingKeys.set(id, facts.key)
@@ -427,7 +424,6 @@ export interface NotificationDispatcherDeps {
   playSound: (sound: SoundId, customUrl?: string) => void
   /** Read one kind's custom sound data URL (undefined = use the built-in). */
   customSoundOf: (kind: NotificationType) => string | undefined
-  /** Show one system notification; returns whether it was shown. */
   /**
    * Show one system notification under the event kind's collapse tag; the
    * session id lets the click action navigate back to the event's session.

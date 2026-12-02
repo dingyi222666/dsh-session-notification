@@ -3,11 +3,10 @@
  * audio assets. Each notification kind defaults to one pattern and can be
  * reassigned to any other (or muted) in the settings section.
  */
-import { SOUND_IDS } from '../settings.ts'
-import type { SoundId } from '../settings.ts'
+import type { SOUND_IDS, SoundId } from '../settings.ts'
 
 /** One oscillator note inside a sound pattern. */
-export interface SoundNote {
+interface SoundNote {
   /** Seconds from the pattern start before the note begins. */
   at: number
   /** Oscillator frequency in Hz. */

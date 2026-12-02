@@ -22,9 +22,6 @@ import {
   type NotificationSettings,
 } from '../settings.ts'
 
-/** Re-exported for the section store (the official 0.1.7 form snapshot). */
-export type { ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
-
 /** localStorage key holding the whole preferences section. */
 export const LOCAL_STORAGE_KEY = `${NOTIFICATIONS_NS}:preferences`
 

@@ -39,10 +39,7 @@ export function readCustomSound(kind: NotificationType): string | undefined {
 /** Persist one kind's custom sound (null removes it). */
 export function writeCustomSound(kind: NotificationType, dataUrl: string | null): void {
   if (typeof localStorage === 'undefined') return
-  const next: CustomSounds = { ...readCustomSounds() }
-  if (dataUrl === null) delete next[kind]
-  else next[kind] = dataUrl
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(withCustomSound(readCustomSounds(), kind, dataUrl)))
 }
 
 /** The sound map with one entry replaced (pure helper for store mirrors). */

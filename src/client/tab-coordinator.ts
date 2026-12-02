@@ -48,7 +48,7 @@ export interface TabChannel {
 }
 
 /** Cross-tab event arbiter. */
-export interface TabCoordinator {
+interface TabCoordinator {
   /** @param key - event identity. @returns true when this tab should dispatch it. */
   claim: (key: string) => Promise<boolean>
   /** Close the channel and drop the listener. */
@@ -56,7 +56,7 @@ export interface TabCoordinator {
 }
 
 /** Options for {@link createTabCoordinator} (tests override the defaults). */
-export interface TabCoordinatorOptions {
+interface TabCoordinatorOptions {
   /** Explicit channel; `null` disables coordination, undefined auto-creates. */
   channel?: TabChannel | null
   tabId?: string
