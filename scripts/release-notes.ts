@@ -16,8 +16,7 @@ export interface ReleaseNotes {
 
 /**
  * Version -> hand-written notes, keyed without the `v` prefix.
- * A version missing from this map cannot be released: release.ts and
- * backfill-releases.ts both fail loudly.
+ * A version missing from this map cannot be released: release.ts fails loudly.
  */
 export const RELEASE_NOTES: Record<string, ReleaseNotes> = {
   '0.1.0': {

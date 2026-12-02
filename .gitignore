@@ -3,3 +3,5 @@ lib/
 *.log
 .DS_Store
 .npmrc
+# Written by yarn on install; not something to review or merge.
+.yarn/install-state.gz
