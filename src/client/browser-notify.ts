@@ -79,26 +79,30 @@ function isDesktopShell(): boolean {
 /** Window methods that can take a minimized desktop window back into view. */
 const RAISE_METHODS = ['raise', 'restore', 'show', 'focus'] as const
 
+/** One of {@link RAISE_METHODS}, resolved to a callable on the shell's window entry. */
+type RaiseMethod = (typeof RAISE_METHODS)[number]
+type RaiseStep = (this: unknown) => unknown
+
 /**
  * The desktop shell's raise-the-window entry, if this shell build exposes one.
  * Restoring a minimized window is main-process work, so a page can only request
- * it; `window.focus()` alone leaves a minimized window minimized. The shell has
- * not settled on a name, so every raise method its window entry exposes runs,
- * in the order above: `raise` means the entry does the whole job by itself, and
- * `restore` → `show` → `focus` mirrors what the shell does internally.
- * Without such an entry the click still asks this plugin's host half for a
- * raise, and failing both it falls back to focusing the page.
+ * it. The shell has not settled on a name, so every raise method its window
+ * entry exposes runs, in the order above: `raise` means the entry does the whole
+ * job by itself, and `restore` → `show` → `focus` mirrors what the shell does
+ * internally. `focus` alone is not a raise — it leaves a minimized window
+ * minimized — so an entry carrying nothing else does not count, and the click
+ * goes through the host relaunch instead.
  * @returns a promise of the raise, or undefined off the desktop shell.
  */
 function desktopWindowRaise(): (() => Promise<unknown>) | undefined {
   if (!isDesktopShell()) return undefined
-  type RaiseMethod = (typeof RAISE_METHODS)[number]
-  const target = (globalThis as { dshDesktop?: { window?: Partial<Record<RaiseMethod, () => unknown>> } }).dshDesktop?.window
-  const steps = target === undefined
-    ? []
-    : RAISE_METHODS.map(method => target[method]).filter((step): step is () => unknown => typeof step === 'function')
-  return steps.length === 0 ? raiseThroughHost : async () => {
-    for (const step of steps) await step.call(target)
+  const target = (globalThis as { dshDesktop?: { window?: Partial<Record<RaiseMethod, RaiseStep>> } }).dshDesktop?.window
+  const steps = RAISE_METHODS
+    .map(method => [method, target?.[method]] as const)
+    .filter((entry): entry is readonly [RaiseMethod, RaiseStep] => typeof entry[1] === 'function')
+  if (steps.length === 0 || steps.every(([method]) => method === 'focus')) return raiseThroughHost
+  return async () => {
+    for (const [, step] of steps) await step.call(target)
   }
 }
 

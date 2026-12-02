@@ -100,16 +100,35 @@ describe('page icon in browser notifications', () => {
     const order: string[] = []
     vi.stubGlobal('dshDesktop', {
       protocolVersion: 1,
-      window: { focus: () => new Promise<void>(resolve => setTimeout(() => { order.push('raise'); resolve() }, 0)) },
+      window: {
+        focus: () => new Promise<void>(resolve => setTimeout(() => { order.push('focus'); resolve() }, 0)),
+        restore: () => { order.push('restore') },
+      },
     })
     const { instances } = stubNotification()
     expect(showBrowserNotification('t', 'b', 'tag', () => { order.push('activate') })).toBe(true)
     const notification = instances[0]
     notification.onclick?.()
-    await vi.waitFor(() => expect(order).toEqual(['raise', 'activate']))
+    await vi.waitFor(() => expect(order).toEqual(['restore', 'focus', 'activate']))
     expect(focus).not.toHaveBeenCalled()
     expect(notification.close).toHaveBeenCalledTimes(1)
     expect(raised.calls).toHaveLength(0)
+    focus.mockRestore()
+  })
+
+  it('raises through the host when the shell entry only focuses', async () => {
+    const focus = vi.spyOn(window, 'focus').mockImplementation(() => {})
+    const raised = stubFetch()
+    const shellFocus = vi.fn()
+    vi.stubGlobal('dshDesktop', { protocolVersion: 1, window: { focus: shellFocus } })
+    const { instances } = stubNotification()
+    const activated = vi.fn()
+    expect(showBrowserNotification('t', 'b', 'tag', activated)).toBe(true)
+    instances[0].onclick?.()
+    await vi.waitFor(() => expect(activated).toHaveBeenCalledTimes(1))
+    expect(shellFocus).not.toHaveBeenCalled()
+    expect(raised.calls).toHaveLength(1)
+    expect(focus).toHaveBeenCalledTimes(1)
     focus.mockRestore()
   })
 
@@ -196,7 +215,7 @@ describe('page icon in browser notifications', () => {
 
   it('navigates and dismisses when the shell raise rejects', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    vi.stubGlobal('dshDesktop', { protocolVersion: 1, window: { focus: () => Promise.reject(new Error('ipc failed')) } })
+    vi.stubGlobal('dshDesktop', { protocolVersion: 1, window: { restore: () => Promise.reject(new Error('ipc failed')) } })
     const { instances } = stubNotification()
     const activated = vi.fn()
     expect(showBrowserNotification('t', 'b', 'tag', activated)).toBe(true)
