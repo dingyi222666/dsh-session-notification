@@ -195,6 +195,15 @@ export const RELEASE_NOTES: Record<string, ReleaseNotes> = {
     ],
     fixes: [],
   },
+  '0.2.10': {
+    features: [],
+    fixes: [
+      '- **桌面端点击通知先把窗口唤回再导航(#18)**: 最小化的窗口对渲染进程里的 `window.focus()` 没有反应(restore + show 是主进程的活),点击因此只能在后台打开会话;现在点击会优先使用外壳暴露的窗口唤回入口 `dshDesktop.window.focus()`,等它落地之后再导航——外壳没有该入口时保持原来的同步路径(不丢这次点击的用户手势),唤回失败也照样打开会话并关闭卡片;新增三条回归测试(先唤回后导航、无入口时的同步路径、唤回失败)。0.2.3-alpha.3 的外壳尚未提供这个入口(它暴露的 `dshDesktop` 里没有 `window` 一项),插件侧已就绪,故 #18 保持 open;README 里原先「点击会恢复最小化窗口」的不准确说法也一并改正(中英两边)',
+      '- **适配 dsh 0.2.3-alpha.3(#17)**: @deepseek-ai/dsh-* 升到 ^0.2.3-alpha.3,cordis ~4.2.0-alpha.2 / schemastery ^3.20.0-alpha.2;alpha.2→alpha.3 的 1150 个提交逐项核对本插件消费的全部运行时面——chat 视图的 target 键 `chat`、`turn-error`/`assistant-step` 节点及其 `seq`/`message`/`blocks`、`conversation` retain facet、`pendingInteraction.kind`、`settings.section` 槽位与注册项、`byId[].displayTitle`、注入的服务名——均无变化,源码零改动;`ui-slots`/`ui-primitives`/`ui-dockkit` 从静态 seed 移到各自 `immediately: true` 的 Client 行注册,外部依赖照旧解析,与官方一方包一致地不写进 `dsh.client.inject`',
+      '- **`engines.dsh` 允许 0.2.3 的预发布版**: 上一版声明的 `^0.2.3` 即便按 `includePrerelease` 判断也不接受任何 `0.2.3-alpha.x`,而 dsh 0.2.3 还没有稳定版——用 alpha 的用户会被兼容性检查挡下,现在改成 `^0.2.3-alpha.1`',
+      '- **清理无人引用的代码(#20)**: 删掉没有任何调用点的 `isNotificationType`、三条没人按此路径导入的 `export type` 再导出、七个只在自己模块内使用的 `export`(含 `isDesktopShell`)、`TypeRow` 那个永远读不到的 `kind` prop(全项目唯一的 `TS6133`)与一处被后续提交压在下面的 JSDoc;`SoundMenu` 折叠进它所复制的 `SelectMenu`(只差一个 aria-label),`writeCustomSound` 改为复用 `withCustomSound`;`schema.ts` 头部说持久化形状「不会存 `custom`」与上传时 `persistType(kind, { sound: "custom" })` 的实际行为相反,已改正;`build` 现在先 `clean`——声明是增量生成的,发布包里因此一直带着一个已删除模块的 `lib/types/client/icons.d.ts`;另外停止跟踪 yarn 每次安装都会重写的 `.yarn/install-state.gz`,并删掉 pnpm 时代残留的 `pnpm-workspace.yaml` 与已完成使命的 `scripts/backfill-releases.ts`(其表内版本如今都已有 GitHub Release)',
+    ],
+  },
   '0.2.9': {
     features: [],
     fixes: [
