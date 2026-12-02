@@ -2,6 +2,7 @@
  * Browser `Notification` API wrapper. Every call is guarded so non-browser
  * or permission-less environments degrade to a no-op instead of throwing.
  */
+import { RAISE_ROUTE } from '../raise-route.ts'
 
 /** Notification permission state, with `unsupported` for non-browser runs. */
 export type BrowserPermission = 'granted' | 'denied' | 'default' | 'unsupported'
@@ -75,17 +76,44 @@ function isDesktopShell(): boolean {
   return typeof globalThis !== 'undefined' && 'dshDesktop' in globalThis
 }
 
+/** Window methods that can take a minimized desktop window back into view. */
+const RAISE_METHODS = ['raise', 'restore', 'show', 'focus'] as const
+
 /**
  * The desktop shell's raise-the-window entry, if this shell build exposes one.
- * Restoring a minimized window is main-process work (`restore` then `show`), so
- * a page can only request it; `window.focus()` alone leaves a minimized window
- * minimized. Absent the entry, a click falls back to focusing the page.
- * @returns a promise of the raise, or undefined when the shell offers no way.
+ * Restoring a minimized window is main-process work, so a page can only request
+ * it; `window.focus()` alone leaves a minimized window minimized. The shell has
+ * not settled on a name, so every raise method its window entry exposes runs,
+ * in the order above: `raise` means the entry does the whole job by itself, and
+ * `restore` → `show` → `focus` mirrors what the shell does internally.
+ * Without such an entry the click still asks this plugin's host half for a
+ * raise, and failing both it falls back to focusing the page.
+ * @returns a promise of the raise, or undefined off the desktop shell.
  */
 function desktopWindowRaise(): (() => Promise<unknown>) | undefined {
-  const target = (globalThis as { dshDesktop?: { window?: { focus?: () => unknown } } }).dshDesktop?.window
-  const focus = target?.focus
-  return typeof focus === 'function' ? () => Promise.resolve(focus.call(target)) : undefined
+  if (!isDesktopShell()) return undefined
+  type RaiseMethod = (typeof RAISE_METHODS)[number]
+  const target = (globalThis as { dshDesktop?: { window?: Partial<Record<RaiseMethod, () => unknown>> } }).dshDesktop?.window
+  const steps = target === undefined
+    ? []
+    : RAISE_METHODS.map(method => target[method]).filter((step): step is () => unknown => typeof step === 'function')
+  return steps.length === 0 ? raiseThroughHost : async () => {
+    for (const step of steps) await step.call(target)
+  }
+}
+
+/**
+ * Raise the desktop window through the plugin's own host half
+ * (`../desktop-raise.ts`): the host re-launches the application binary, and the
+ * shell's single-instance lock turns that launch into `restore` → `show` →
+ * `focus` on the running app. Skipped when the page already has focus, since
+ * then there is nothing to raise; a refused or failed request is not reported
+ * because the navigation below does not depend on it.
+ */
+function raiseThroughHost(): Promise<unknown> {
+  if (document.hasFocus()) return Promise.resolve()
+  window.focus()
+  return fetch(RAISE_ROUTE, { method: 'POST', keepalive: true }).then(() => undefined)
 }
 
 /**
@@ -148,10 +176,9 @@ export function showBrowserNotification(
         }
         notification.close()
       }
-      // A minimized window ignores window.focus(), so when the desktop shell
-      // offers a raise the navigation waits for it to land. Without one the path
-      // stays synchronous, which keeps the browser's user activation available
-      // to the navigation.
+      // A minimized window ignores window.focus(), so on the desktop shell the
+      // navigation waits for a raise to land. Off it the path stays synchronous,
+      // which keeps the browser's user activation available to the navigation.
       const raise = desktopWindowRaise()
       if (raise === undefined) {
         window.focus()

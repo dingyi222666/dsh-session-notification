@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 /**
  * Browser notification wrapper: page-icon resolution, icon fallback when the
- * constructor rejects the icon, and permission gating. The global Notification
- * is stubbed because jsdom does not implement it.
+ * constructor rejects the icon, permission gating, and the desktop click path
+ * (shell window entry, else the plugin's host raise route, else page focus).
+ * The global Notification is stubbed because jsdom does not implement it.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { RAISE_ROUTE } from '../src/raise-route.ts'
 import { browserPermission, showBrowserNotification } from '../src/client/browser-notify.ts'
 
 interface FakeNotificationInstance {
@@ -36,6 +38,15 @@ function stubNotification(): FakeNotification {
   return { get staticPermission() { return staticPermission }, set staticPermission(v) { staticPermission = v }, created, instances }
 }
 
+function stubFetch(): { calls: Array<{ url: string; init: RequestInit }> } {
+  const calls: Array<{ url: string; init: RequestInit }> = []
+  vi.stubGlobal('fetch', (url: string | URL, init?: RequestInit) => {
+    calls.push({ url: url.toString(), init: init ?? {} })
+    return Promise.resolve(undefined as unknown as Response)
+  })
+  return { calls }
+}
+
 function addIconLink(rel: string, href: string): void {
   const link = document.createElement('link')
   link.rel = rel
@@ -58,6 +69,7 @@ describe('page icon in browser notifications', () => {
 
   it('focuses the page, runs the click action, then closes the card', () => {
     const focus = vi.spyOn(window, 'focus').mockImplementation(() => {})
+    const raised = stubFetch()
     const activated = vi.fn()
     const { instances } = stubNotification()
     expect(showBrowserNotification('t', 'b', 'tag', activated)).toBe(true)
@@ -66,6 +78,7 @@ describe('page icon in browser notifications', () => {
     expect(focus).toHaveBeenCalledTimes(1)
     expect(activated).toHaveBeenCalledTimes(1)
     expect(notification.close).toHaveBeenCalledTimes(1)
+    expect(raised.calls).toHaveLength(0)
     focus.mockRestore()
   })
 
@@ -83,6 +96,7 @@ describe('page icon in browser notifications', () => {
 
   it('waits for the desktop shell to raise the window before navigating', async () => {
     const focus = vi.spyOn(window, 'focus').mockImplementation(() => {})
+    const raised = stubFetch()
     const order: string[] = []
     vi.stubGlobal('dshDesktop', {
       protocolVersion: 1,
@@ -95,19 +109,88 @@ describe('page icon in browser notifications', () => {
     await vi.waitFor(() => expect(order).toEqual(['raise', 'activate']))
     expect(focus).not.toHaveBeenCalled()
     expect(notification.close).toHaveBeenCalledTimes(1)
+    expect(raised.calls).toHaveLength(0)
     focus.mockRestore()
   })
 
-  it('keeps the synchronous click path when the shell exposes no window entry', () => {
+  it('asks the host half for the raise when the shell exposes no window entry', async () => {
     const focus = vi.spyOn(window, 'focus').mockImplementation(() => {})
+    const raised = stubFetch()
+    vi.stubGlobal('dshDesktop', { protocolVersion: 1 })
+    const { instances } = stubNotification()
+    const order: string[] = []
+    expect(showBrowserNotification('t', 'b', 'tag', () => { order.push('activate') })).toBe(true)
+    instances[0].onclick?.()
+    await vi.waitFor(() => expect(order).toEqual(['activate']))
+    expect(raised.calls).toEqual([{ url: RAISE_ROUTE, init: { method: 'POST', keepalive: true } }])
+    expect(focus).toHaveBeenCalledTimes(1)
+    expect(instances[0].close).toHaveBeenCalledTimes(1)
+    focus.mockRestore()
+  })
+
+  it('skips the host raise when the page already has the focus', async () => {
+    const focus = vi.spyOn(window, 'focus').mockImplementation(() => {})
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    const raised = stubFetch()
     vi.stubGlobal('dshDesktop', { protocolVersion: 1 })
     const { instances } = stubNotification()
     const activated = vi.fn()
     expect(showBrowserNotification('t', 'b', 'tag', activated)).toBe(true)
     instances[0].onclick?.()
-    expect(focus).toHaveBeenCalledTimes(1)
-    expect(activated).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(activated).toHaveBeenCalledTimes(1))
+    expect(raised.calls).toHaveLength(0)
+    expect(focus).not.toHaveBeenCalled()
+    focus.mockRestore()
+    hasFocus.mockRestore()
+  })
+
+  it('runs every raise method the shell exposes, restore before focus', async () => {
+    const focus = vi.spyOn(window, 'focus').mockImplementation(() => {})
+    const raised = stubFetch()
+    const order: string[] = []
+    vi.stubGlobal('dshDesktop', {
+      protocolVersion: 1,
+      window: {
+        focus: () => { order.push('focus') },
+        show: () => { order.push('show') },
+        restore: () => { order.push('restore') },
+      },
+    })
+    const { instances } = stubNotification()
+    expect(showBrowserNotification('t', 'b', 'tag', () => { order.push('activate') })).toBe(true)
+    instances[0].onclick?.()
+    await vi.waitFor(() => expect(order).toEqual(['restore', 'show', 'focus', 'activate']))
+    expect(focus).not.toHaveBeenCalled()
     expect(instances[0].close).toHaveBeenCalledTimes(1)
+    expect(raised.calls).toHaveLength(0)
+    focus.mockRestore()
+  })
+
+  it('uses a self-contained raise entry when the shell offers one', async () => {
+    const focus = vi.spyOn(window, 'focus').mockImplementation(() => {})
+    const raised = stubFetch()
+    const order: string[] = []
+    vi.stubGlobal('dshDesktop', { protocolVersion: 1, window: { raise: () => { order.push('raise') } } })
+    const { instances } = stubNotification()
+    expect(showBrowserNotification('t', 'b', 'tag', () => { order.push('activate') })).toBe(true)
+    instances[0].onclick?.()
+    await vi.waitFor(() => expect(order).toEqual(['raise', 'activate']))
+    expect(focus).not.toHaveBeenCalled()
+    expect(raised.calls).toHaveLength(0)
+    focus.mockRestore()
+  })
+
+  it('falls back to the host raise when no window member is callable', async () => {
+    const focus = vi.spyOn(window, 'focus').mockImplementation(() => {})
+    const raised = stubFetch()
+    vi.stubGlobal('dshDesktop', { protocolVersion: 1, window: { focus: true } })
+    const { instances } = stubNotification()
+    const activated = vi.fn()
+    expect(showBrowserNotification('t', 'b', 'tag', activated)).toBe(true)
+    instances[0].onclick?.()
+    await vi.waitFor(() => expect(activated).toHaveBeenCalledTimes(1))
+    expect(raised.calls).toHaveLength(1)
+    expect(focus).toHaveBeenCalledTimes(1)
     focus.mockRestore()
   })
 
@@ -122,6 +205,22 @@ describe('page icon in browser notifications', () => {
     expect(instances[0].close).toHaveBeenCalledTimes(1)
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
+  })
+
+  it('navigates and dismisses when the host raise request fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const focus = vi.spyOn(window, 'focus').mockImplementation(() => {})
+    vi.stubGlobal('dshDesktop', { protocolVersion: 1 })
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('route not registered')))
+    const { instances } = stubNotification()
+    const activated = vi.fn()
+    expect(showBrowserNotification('t', 'b', 'tag', activated)).toBe(true)
+    instances[0].onclick?.()
+    await vi.waitFor(() => expect(activated).toHaveBeenCalledTimes(1))
+    expect(instances[0].close).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+    focus.mockRestore()
   })
 
   it('marks desktop notifications silent so the OS sound does not double ours', () => {
