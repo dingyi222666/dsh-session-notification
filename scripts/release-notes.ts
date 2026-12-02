@@ -195,6 +195,16 @@ export const RELEASE_NOTES: Record<string, ReleaseNotes> = {
     ],
     fixes: [],
   },
+  '0.2.11': {
+    features: [
+      '- **桌面端点击通知唤回最小化的窗口，不需要外壳改动(#18，思路与实测来自 @yyrocg-afk)**: 外壳给渲染进程暴露的 `dshDesktop` 里没有任何窗口入口，弹窗被 `setWindowOpenHandler` 一律拒绝、跨协议跳转被 `will-navigate` 拦下，页面自己无法 restore 一个最小化的窗口；但主进程有一条现成的路——单实例锁的 `second-instance` 回调就是 `focusPrimaryWindow()`(restore → show → focus)。桌面 Host 以「Electron Node 模式」运行、`process.execPath` 正是应用自身的可执行文件，于是插件的宿主半边去掉 `ELECTRON_RUN_AS_NODE` 把它重新拉起一次，就等价于「再次启动应用」: 新进程抢不到锁立即自退、不会多开窗口，正在运行的应用把窗口唤回。页面用 `POST /__session-notification/raise` 触发这条路由(不在外壳自己做静态响应的路径里，由外壳转发并带上它自己的会话 cookie，宿主路由默认 `auth: required`)，800ms 内的重复请求合并成一次，页面本来就聚焦时不发。拉起前还检查两道前提: `ELECTRON_RUN_AS_NODE` 存在(命令行 `dsh web` 下可执行文件是普通 node，拉起没有意义)且 `DSH_DESKTOP_DEV_APP` 不为 1(开发用外壳带私有 `--user-data-dir`，锁按该目录区分，重新拉起只会多开一个完整应用)',
+    ],
+    fixes: [
+      '- **外壳唤回入口的探测放宽(#21,#22)**: 只认 `dshDesktop.window.focus` 一个名字，等于把插件绑在上游尚未确定的命名上；现在外壳窗口项里 `raise` / `restore` / `show` / `focus` 哪个存在就按这个顺序调用存在的项(与外壳内部的 restore → show → focus 等价)，上游哪天补上入口本插件都能直接命中，无需再发一版。但只有 `focus` 的入口不算唤回——那正是 #18 的起因，命中它窗口依旧最小化——所以这种情况改走宿主重新拉起;一个 callable 都没有时同样走宿主路由，非桌面环境下点击路径保持同步(不丢这次点击的用户手势)',
+      '- **唤回失败不影响这次点击(#18)**: 路由被拒(405 的非 POST、503 的非打包桌面环境)、`fetch` 失败或外壳入口抛错，都只记一条 warn，之后照常打开会话并关闭卡片;宿主半边新增 8 条测试覆盖拉起参数与环境、800ms 合并、两种拒绝、路由注册与卸载，客户端新增 6 条覆盖外壳入口优先、只有 `focus` 时改走宿主、宿主路由回退、已聚焦时不发请求、失败仍导航',
+      '- **文档与实现重新对齐**: 中英 README 的桌面端一节原先写「外壳没有入口就只能在后台打开」，现在写清三级顺序(外壳入口 → 宿主重新拉起 → 聚焦页面)以及开发模式为何排除;宿主半边也不再是惰性的——它唯一的工作就是这条路由，`src/index.ts` 的说明同步改正',
+    ],
+  },
   '0.2.10': {
     features: [],
     fixes: [
