@@ -110,6 +110,20 @@ describe('NotificationEngine', () => {
     expect(ports.events).toEqual([{ kind: 'failed', sessionId: 'a', title: 'a', detail: 'loop crashed' }])
   })
 
+  /* Regression for issue #24: the host keeps `lastAgentError` until the next
+   * prompt, so a tool error the agent retried out of announced a failure even
+   * though the run answered normally. */
+  it('raises completed when an agent-error lands but the run still answered', async () => {
+    const details = new Map<string, SessionDetail>([['a', detail()]])
+    const ports = makePorts({ detailOf: (id) => details.get(String(id)) })
+    const engine = new NotificationEngine(ports)
+    engine.observe(list({ a: summary('a', true) }))
+    details.set('a', detail({ lastAgentError: 'ERR_MODULE_NOT_FOUND', finalText: '已经修好了' }))
+    engine.observe(list({ a: summary('a', false) }))
+    await flush()
+    expect(ports.events).toEqual([{ kind: 'completed', sessionId: 'a', title: 'a', detail: '已经修好了' }])
+  })
+
   it('treats a stale pre-run agent error as not failed', async () => {
     const ports = makePorts({ detailOf: () => detail({ lastAgentError: 'stale' }) })
     const engine = new NotificationEngine(ports)

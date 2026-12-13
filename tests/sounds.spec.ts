@@ -130,6 +130,10 @@ class FakeAudio extends FakeEventTarget {
 const idleDelayMs = (pattern: SoundPattern): number =>
   (patternDuration(pattern) + 0.02 + 0.05 + 0.55) * 1000
 
+/** The player's volume gain: built right after the fixed loudness boost. */
+const volumeGainOf = (context: FakeAudioContext): FakeGain =>
+  context.createGain.mock.results[1]?.value as FakeGain
+
 describe('SoundPlayer idle suspend (issue #6)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -235,14 +239,14 @@ describe('SoundPlayer idle suspend (issue #6)', () => {
   })
 
   /* Regression for issue #11: `playCustom` routes the element through the
-   * shared master gain but never set it, so the custom sound played at the
+   * shared volume gain but never set it, so the custom sound played at the
    * gain the last built-in play left behind (full volume on the first play). */
   it('applies the master volume to custom audio through the shared gain', () => {
     const player = new SoundPlayer(() => 0.2)
     player.playCustom('data:audio/wav;base64,AAA')
     const context = FakeAudioContext.instances[0]
-    const master = context.createGain.mock.results[0]?.value as FakeGain
-    expect(master.gain.setValueAtTime).toHaveBeenCalledWith(0.2, context.currentTime)
+    const volumeNode = volumeGainOf(context)
+    expect(volumeNode.gain.setValueAtTime).toHaveBeenCalledWith(0.2, context.currentTime)
   })
 
   it('replaces a stale master gain left by a previous built-in play', () => {
@@ -252,9 +256,31 @@ describe('SoundPlayer idle suspend (issue #6)', () => {
     volume = 0.2
     player.playCustom('data:audio/wav;base64,AAA')
     const context = FakeAudioContext.instances[0]
-    const master = context.createGain.mock.results[0]?.value as FakeGain
-    const calls = master.gain.setValueAtTime.mock.calls
+    const volumeNode = volumeGainOf(context)
+    const calls = volumeNode.gain.setValueAtTime.mock.calls
     expect(calls[calls.length - 1]).toEqual([0.2, context.currentTime])
+  })
+
+  /* Regression for issue #25: with the volume node upstream of the limiter,
+   * the boosted synthesis always arrives above the limiter threshold, so every
+   * setting from ~50% up was pinned to the same output level and the slider
+   * changed nothing audible. */
+  it('puts the volume gain last so the slider scales the limited signal', () => {
+    const player = new SoundPlayer(() => 0.6)
+    player.playCustom('data:audio/wav;base64,AAA')
+    const context = FakeAudioContext.instances[0]
+    const boost = context.createGain.mock.results[0]?.value as FakeGain
+    const volumeNode = context.createGain.mock.results[1]?.value as FakeGain
+    const limiter = context.createDynamicsCompressor.mock.results[0]?.value as FakeCompressor
+    expect(boost.gain.value).toBe(2)
+    expect(boost.connect).toHaveBeenCalledWith(limiter)
+    expect(limiter.connect).toHaveBeenCalledWith(volumeNode)
+    expect(volumeNode.connect).toHaveBeenCalledWith(context.destination)
+
+    // Sources join at the boost, so the limiter normalizes them before the
+    // slider scales the result.
+    const source = context.createMediaElementSource.mock.results[0]?.value as FakeNode
+    expect(source.connect).toHaveBeenCalledWith(boost)
   })
 
   it('dispose closes the context and cancels a pending suspend', () => {

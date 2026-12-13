@@ -60,169 +60,169 @@
   resolved "https://registry.yarnpkg.com/@csstools/css-tokenizer/-/css-tokenizer-3.0.4.tgz#333fedabc3fd1a8e5d0100013731cf19e6a8c5d3"
   integrity sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw==
 
-"@deepseek-ai/cordis-plugin-loader@~1.2.0-alpha.2":
-  version "1.2.0-alpha.2"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/cordis-plugin-loader/-/cordis-plugin-loader-1.2.0-alpha.2.tgz#89f9e92ed4a481136561fa5ced3a9dfe6b8a1cd5"
-  integrity sha512-Lrp1M2+yWLYK/Jy725CkHrCJMM2FO+NfhZ/EOWNkypRcXd0vSxVR1tJaJKjNHSUsjyU1ILAv4NCKDmEp4J1BGw==
+"@deepseek-ai/cordis-plugin-loader@~1.2.0":
+  version "1.2.0"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/cordis-plugin-loader/-/cordis-plugin-loader-1.2.0.tgz#d858745d70b144594f8a60650ebe0b57497a64f3"
+  integrity sha512-XiaU9pEP9T0wXTfa4UKGg0y7jkbIIPfAH5B4uEc8LwybWrkc8KSIiJZj2pNBkupuR1v3YNoRZ8i1bPMFsNIaPQ==
   dependencies:
-    "@deepseek-ai/cosmokit" "~1.10.0-alpha.2"
-    "@deepseek-ai/schemastery" "~3.20.0-alpha.2"
+    "@deepseek-ai/cosmokit" "~1.10.0"
+    "@deepseek-ai/schemastery" "~3.20.0"
 
-"@deepseek-ai/cordis@~4.2.0-alpha.2":
-  version "4.2.0-alpha.2"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/cordis/-/cordis-4.2.0-alpha.2.tgz#be58bc3060aa697e3d8685b283ffee874a0b75e2"
-  integrity sha512-lG/gjpWPa2zqtT29u2jdgnq4GkoMyDIlciG7uabo2oEgzSnLUCPPHBs97oGyUiB2jLfonLQEO2AqNJtAh0YOFg==
+"@deepseek-ai/cordis@~4.2.0":
+  version "4.2.0"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/cordis/-/cordis-4.2.0.tgz#e37911336418279b0ef953dcbf2c6154d6383d71"
+  integrity sha512-NOniEv7DkGADqTlj/EOFE/UwEWE+JGDGhp1km3jNjFBnQ6lDvHIFPp5v07FfMWxjAc5gMi2s5qShVUr4HB4Pig==
   dependencies:
-    "@deepseek-ai/cosmokit" "~1.10.0-alpha.2"
+    "@deepseek-ai/cosmokit" "~1.10.0"
     "@standard-schema/spec" "^1.1.0"
 
-"@deepseek-ai/cosmokit@~1.10.0-alpha.2":
-  version "1.10.0-alpha.2"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/cosmokit/-/cosmokit-1.10.0-alpha.2.tgz#a0aaaf7291533c4aed8a7856221ef1f42ed4db52"
-  integrity sha512-ijTy/TRrxTlbweBjBx/N9KkZrSOPYFdYsjvb5OkfgJtb8I8m8AZjcBiu9Mipqz392r2hhGFIjm+hgUfIbWCZCQ==
+"@deepseek-ai/cosmokit@~1.10.0":
+  version "1.10.0"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/cosmokit/-/cosmokit-1.10.0.tgz#bace80eb5c7a5fa148d3e213fd0b8dcb577046a2"
+  integrity sha512-VsMEVAWWunVrksLYkVQAsfi/HXRswXaxzW3uP2ChLbTE6KWWXC9TbLYab3mYH2Mjrt10eIpN/+8HjhK22FQ8EQ==
 
-"@deepseek-ai/dsh-api-session-controller@^0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-api-session-controller/-/dsh-api-session-controller-0.2.3-alpha.3.tgz#bc25470b1c087af6d0a1aeda3c1a2a8e6cf2b5af"
-  integrity sha512-lIBtOS+dhZORFPF6EpuZfMN9rLcVaU4dr+jNQOnIpfjd99eqT81k1WLEI+iNzZm6gROx+rKf5yPdjmmujx/wUQ==
+"@deepseek-ai/dsh-api-session-controller@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-api-session-controller/-/dsh-api-session-controller-0.3.0-rc.1.tgz#571f103ffe8487eecd710f64f88103e63e472cf6"
+  integrity sha512-32JhwbAR1MAbkZtkXbg3c6ncahAT8U/vbStYhAI//xN2TeV5wXj2YT2Yj0Kv1ecSDrz3Yh4AjPMuDg6uzECe8A==
   dependencies:
-    "@deepseek-ai/dsh-brand" "0.2.3-alpha.3"
-    "@deepseek-ai/dsh-deque" "0.2.3-alpha.3"
-    "@deepseek-ai/dsh-timeout" "0.2.3-alpha.3"
-    "@deepseek-ai/schemastery" "~3.20.0-alpha.2"
+    "@deepseek-ai/dsh-brand" "0.3.0-rc.1"
+    "@deepseek-ai/dsh-deque" "0.3.0-rc.1"
+    "@deepseek-ai/dsh-timeout" "0.3.0-rc.1"
+    "@deepseek-ai/schemastery" "~3.20.0"
     mime-types "^3.0.2"
     zod "4.6.6"
 
-"@deepseek-ai/dsh-atomic-write@0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-atomic-write/-/dsh-atomic-write-0.2.3-alpha.3.tgz#777da5121a2b27d8eac17902770046a326af8398"
-  integrity sha512-Z1Is1jEgPLDMK5AK80eFA6HDFFR3+cnFrK7C/JOXzPe6sWK6Mytqf9+wAGYo/H9cN1WVxMB36wUCfuwozP3hug==
+"@deepseek-ai/dsh-atomic-write@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-atomic-write/-/dsh-atomic-write-0.3.0-rc.1.tgz#9ff590104aa70c640be53db35f5965d0c939dd93"
+  integrity sha512-4ZrUSTUC7Wagm7m17k6MMoXkEU7oTwrFyQkPQHojHlVNVroIcKqLVSMeO/yeLmYDQe2u0o3EFI7i3fGBCfy/Iw==
 
-"@deepseek-ai/dsh-brand@0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-brand/-/dsh-brand-0.2.3-alpha.3.tgz#1ec5759c6e89d5621b3fad81ee600276ad76ea02"
-  integrity sha512-4v114sqZejQ2vmV6WlmgyoKjzAV2Kx6U9HHY055QYonJ8jXGvgbZV+mGXWLJDl/GkbbPqzGH+eEdyb9d+UA9Pw==
+"@deepseek-ai/dsh-brand@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-brand/-/dsh-brand-0.3.0-rc.1.tgz#2dfeaf720afc0429e13678de661ec455abb21ded"
+  integrity sha512-/O7mqWbsgWvI2MsQ/AHmrfNselNz5uh3cETGGXsM4DGAo1lhCVpYvPOBtiAml9K36C6lRQkuOURTibaRs5M+dA==
 
-"@deepseek-ai/dsh-client-connection@^0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-connection/-/dsh-client-connection-0.2.3-alpha.3.tgz#97fc32d6f0db31b57d34ee36774caaec7a504a3c"
-  integrity sha512-gxU7rwq5jLuApCTv50MXwCdbFC+NSDYC6fFB5fwhRgWLtAGMAVThi6Fb7Cd+HKkV6zJHI9inYz00B4Vj7DJrQg==
+"@deepseek-ai/dsh-client-connection@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-connection/-/dsh-client-connection-0.3.0-rc.1.tgz#125b1b9bfab134b0d9e0cdcf8a35309fcd115e88"
+  integrity sha512-DhdCajZfPa5ctgY+piIXeoTGMRpySFmePDOx9WM8on8AR5REUHdi/I0Vt3tZGI94h1UHe+5nlp3gboyem7dHQQ==
   dependencies:
-    "@deepseek-ai/dsh-brand" "0.2.3-alpha.3"
-    "@deepseek-ai/schemastery" "~3.20.0-alpha.2"
+    "@deepseek-ai/dsh-brand" "0.3.0-rc.1"
+    "@deepseek-ai/schemastery" "~3.20.0"
     zod "4.6.6"
 
-"@deepseek-ai/dsh-client-locale@^0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-locale/-/dsh-client-locale-0.2.3-alpha.3.tgz#8c846af88b31dc7fbe6fdbb846dd2a40a4743455"
-  integrity sha512-PYc3ootua6riPqbLvjaWmayUqr35N/uR0ol7RbLEZWRbj9dEac4zQS5d5SzwqwIqF4PIu5OcSNO8vPVV3iCs9g==
+"@deepseek-ai/dsh-client-locale@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-locale/-/dsh-client-locale-0.3.0-rc.1.tgz#154d55c3ae56a45b73e544f9136a4dc9003130c6"
+  integrity sha512-IvOgGy1leSus04nLQL2mghP3ZoudYsZNKu9AvIUyyBGsrtgCsxd+0tInuG58rMqVSJPkjm+gKTM3pQl7/213NQ==
   dependencies:
-    "@deepseek-ai/schemastery" "~3.20.0-alpha.2"
+    "@deepseek-ai/schemastery" "~3.20.0"
 
-"@deepseek-ai/dsh-client-store@^0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-store/-/dsh-client-store-0.2.3-alpha.3.tgz#d0148d06f37a9015b11f1f0bf47f2e62ab4797ac"
-  integrity sha512-dHsZNMLByhs9bUQX5qgbbRqG6GFZj4I4sXgU/F0OlvWw3B1HrSGz93QDo+Jm/fDfm13JEzWMtMB7bXFOihR1iw==
+"@deepseek-ai/dsh-client-store@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-store/-/dsh-client-store-0.3.0-rc.1.tgz#952cf228860c4ad0093333a54196213c4211eebd"
+  integrity sha512-p0hJbWoywhxDAglBVQZhyRe4cw3/sCQtnxZF2LWnHHzRsnw5Xwt5wQvB3sxT5TcoyLr5okRYN8UMaoQtM+PeHA==
 
-"@deepseek-ai/dsh-client-ui-conversation@^0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-conversation/-/dsh-client-ui-conversation-0.2.3-alpha.3.tgz#1b5236544989216ef6db718a892dea67f83a7ac5"
-  integrity sha512-IVzIe1cLzGtVeLOh3zpATPTomP3rUBgcRWsStDm+nmox7KPaXOo+QKiRWZv73KSn45WMIheiVrXRnc7vbkeOWw==
+"@deepseek-ai/dsh-client-ui-conversation@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-conversation/-/dsh-client-ui-conversation-0.3.0-rc.1.tgz#e1aee5cd013e5581db23e8616bde7abc967effdf"
+  integrity sha512-wWHarwAdLoGqNn+1A0mdSv/pn95Y4VV5tpbNS4TaTH1q96fAFHyw6XvId/8XAPxdTcJchXxRdSw6z+9fpIHWwg==
   dependencies:
-    "@deepseek-ai/schemastery" "~3.20.0-alpha.2"
+    "@deepseek-ai/schemastery" "~3.20.0"
 
-"@deepseek-ai/dsh-client-ui-primitives@^0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-primitives/-/dsh-client-ui-primitives-0.2.3-alpha.3.tgz#11939e13e6ee18008fcf53389cb20df75232ac78"
-  integrity sha512-hgEooLSJhRbMw+VLYYEdlvMVO3vWZf6JJYiZi73VYh2QE9Ps1izkpd9b9OUIUtf7PX51wnrP7xYDRxng8DzwYA==
+"@deepseek-ai/dsh-client-ui-primitives@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-primitives/-/dsh-client-ui-primitives-0.3.0-rc.1.tgz#e8cab7f4b88e3768f19d20cce15f6c024c704b17"
+  integrity sha512-oGytZLqlAxZpu66bC+1uwt1R7wwY0wTvbzS1w+Z+i7kyhptqXS7hcv3ZapLVwaVDy364rSJtXon60coPbYoY9w==
 
-"@deepseek-ai/dsh-client-ui-renderer@^0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-renderer/-/dsh-client-ui-renderer-0.2.3-alpha.3.tgz#aa5e8a8c88401f21911c692b0a187600e0bd99c5"
-  integrity sha512-30M5WeeiG6BkCny6Tda/3IIhUSf13kC5k17WjwFcnAIyBkGKdtdrQQbvO7Z2Q6+ceKGNOjw0yjQR7/tAUKce2Q==
+"@deepseek-ai/dsh-client-ui-renderer@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-renderer/-/dsh-client-ui-renderer-0.3.0-rc.1.tgz#4801bba5d26f8655379d64eedc96d1aa6406d58f"
+  integrity sha512-J4XjKuGQZcC54Ud7L91Ekc3v3LMD2CJjS0aWZKXcBZMor/A0BIWMKg/mzcPtrYy0ZCDxBUNsWoZiDVeeIPTeYw==
 
-"@deepseek-ai/dsh-client-ui-session-status@^0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-session-status/-/dsh-client-ui-session-status-0.2.3-alpha.3.tgz#573ba2627c412f446b258f45cb9e3ab86b3e0896"
-  integrity sha512-LSEAJKq9LWaVPx8l0dhBQ4y9BFYzYkXsOyacTZxnL52NkcrgZq/Wjc1abYEDy5zI6/hw5J9cdtADtM6bkg5kPQ==
+"@deepseek-ai/dsh-client-ui-session-status@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-session-status/-/dsh-client-ui-session-status-0.3.0-rc.1.tgz#6ff8ed979041e82a51f0e18b9ddf571ae5e19aab"
+  integrity sha512-rlF2N8x8twZBquoRfjIj+5Q2jxIf/LXVN7Qqah3st2kviVzNh71T4XOXn5MzL7+euF9t6/6iZUkDYvq1ncIf4A==
   dependencies:
-    "@deepseek-ai/dsh-deque" "0.2.3-alpha.3"
-    "@deepseek-ai/dsh-typert-protocol" "0.2.3-alpha.3"
+    "@deepseek-ai/dsh-deque" "0.3.0-rc.1"
+    "@deepseek-ai/dsh-typert-protocol" "0.3.0-rc.1"
     zod "4.6.6"
 
-"@deepseek-ai/dsh-client-ui-session@^0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-session/-/dsh-client-ui-session-0.2.3-alpha.3.tgz#906c115318a6e7ea4297c31f7628cd25306674fe"
-  integrity sha512-Tfr+Z2C9yAmV8pqhMZuvYtdU/lA0/FdtYhJjYbKJ7ouZhp8VSla4JOEfpNiczUCei+SiLPvW11jmH7v+i2gCAQ==
+"@deepseek-ai/dsh-client-ui-session@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-session/-/dsh-client-ui-session-0.3.0-rc.1.tgz#136cd49ff2902a7c135c2549a716eebf6701219d"
+  integrity sha512-8MnCWw3YSiOtyzzRREpWOofTHZOzRAv0GBjcuPYVjt08T0EoEBZa/VE+Xjz/arA7TcLzM+jJU6VG9iJkbt81mg==
 
-"@deepseek-ai/dsh-client-ui-settings@^0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-settings/-/dsh-client-ui-settings-0.2.3-alpha.3.tgz#e881d89c30d3393110f1455176bad14004a70259"
-  integrity sha512-QUWf/Xg86jbQlr+GnXUjNpRlatLa4b59n0phrwcILg3XE3HJMZWqtQ26TYWq5BGhhOxc2VGw/aLKN/t+LPfXlg==
+"@deepseek-ai/dsh-client-ui-settings@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-settings/-/dsh-client-ui-settings-0.3.0-rc.1.tgz#84c1ceaa2474d7d5ceb756652a18765f7a57f7c4"
+  integrity sha512-LPVUyRVqYFweojAeJ18WDZnqsDZTFHiswfUSS6BPqzIG117odj6lRqSsW0wcuMoKi5VjQAgh3z1qE83eS33iFA==
   dependencies:
-    "@deepseek-ai/schemastery" "~3.20.0-alpha.2"
+    "@deepseek-ai/schemastery" "~3.20.0"
 
-"@deepseek-ai/dsh-client-ui-slots@^0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-slots/-/dsh-client-ui-slots-0.2.3-alpha.3.tgz#e35d3937f66a4c938b951e76c9cb4833bfc3dd99"
-  integrity sha512-Wz1ILzhExTVF+gwP835MeFwm/atjsp5TYTIh9hot0mHmPi5C1PpIkZWeDJ3mj4Gv2kcyZDk7KfNwD1X5vHRJ2Q==
+"@deepseek-ai/dsh-client-ui-slots@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-slots/-/dsh-client-ui-slots-0.3.0-rc.1.tgz#8d4a159faa976191683f2b6dbebe9108f28311a8"
+  integrity sha512-imhz1hZzoaBD64lxWJJ0LaG9Jsyk18zg9skyyzNVrzRm4ONrEqRZVvuRYUbRT/WCzYsdLovH+bEugys2fTQdVg==
 
-"@deepseek-ai/dsh-client-ui-workspace@^0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-workspace/-/dsh-client-ui-workspace-0.2.3-alpha.3.tgz#5692e8bac4c020a05a4ab0a84d8a9052bda3d171"
-  integrity sha512-CT4n4WnOE6u2xMm1ae6ImWPi0TA/S0rkNPv1SjysrDsmcekPwoTxk5S22yK8r8gNf/r7NQ301vfMXXNIuUcKhg==
+"@deepseek-ai/dsh-client-ui-workspace@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-client-ui-workspace/-/dsh-client-ui-workspace-0.3.0-rc.1.tgz#240bebc9e894dd1a1181090fbbf08d1bb439833a"
+  integrity sha512-BNMrH7CXUc585pzT5nFKgOJUEtwel9d5WRQo79vhQztDyfg0jyHvFT9OaoaU8Lze/OQX9nrgIQBOxz1nb/zSdA==
   dependencies:
-    "@deepseek-ai/schemastery" "~3.20.0-alpha.2"
+    "@deepseek-ai/schemastery" "~3.20.0"
 
-"@deepseek-ai/dsh-config-editor@0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-config-editor/-/dsh-config-editor-0.2.3-alpha.3.tgz#8a529a83a0106feb100bd28468c71446653738f7"
-  integrity sha512-0n/wMeX7mpX1bDhobSQoBospQHrSYP+itOaNQ1uB1Q04gIRM/8qQe4GcvPzRp1z5Y5UCf4QlaClY31lBbhhgPA==
+"@deepseek-ai/dsh-config-editor@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-config-editor/-/dsh-config-editor-0.3.0-rc.1.tgz#4208da2de7f32f7b14d0e94867baf01e94428d37"
+  integrity sha512-vmQhsc8RY/jsKJRU+uWq8hiRheJQpVpU05BDgNIdt1EaGjv9RORWP+vXNW0PT2THD8aXR16PgDWAKNjuCH3hSw==
   dependencies:
-    "@deepseek-ai/dsh-atomic-write" "0.2.3-alpha.3"
+    "@deepseek-ai/dsh-atomic-write" "0.3.0-rc.1"
     yaml "^2.8.1"
 
-"@deepseek-ai/dsh-deque@0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-deque/-/dsh-deque-0.2.3-alpha.3.tgz#c39f5d884e746ada6ee387fc419f3ff6bd8988d5"
-  integrity sha512-UGw9Jd2kWh8S6cccZjqqIeajsKZkOkO5CzYnDq302maqsDCgGWxVS0RPtmLVNv6AWco91+JlUjXZDsKBWc8lew==
+"@deepseek-ai/dsh-deque@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-deque/-/dsh-deque-0.3.0-rc.1.tgz#2f377f1dc38cc890c924b3bd9d65e32bf83441c6"
+  integrity sha512-jZBtFH2dvy8jyH2Ryhe3DcUizeiKsyOBWnQEkEreMkLRFR+nikc9XDIGZv8MJwqU8fZ5YN/Cxmq4CT5PUgQjDA==
 
-"@deepseek-ai/dsh-settings@^0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-settings/-/dsh-settings-0.2.3-alpha.3.tgz#506a9ed8c2ff37a5fe0891846f2ee9504456c074"
-  integrity sha512-UKBeTgav9nhz+LBJooRvgb3O7ryMK+CQ4Jq2eh/uw+Pucl7pgnwK7iEARzbvNDBI5kJdORvjg3jplP2GFAL0TA==
+"@deepseek-ai/dsh-settings@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-settings/-/dsh-settings-0.3.0-rc.1.tgz#ae49c3ad5b1ab93bafbdf5d9e3d0cc435dbdf7e2"
+  integrity sha512-VC4dw00v4mNX4gRdtoaQx5hgpsfJdJrDLC4RtzpZJH0uJ5pg3G/s/uUkmX8D+HvGwAJ61xBfJ0bs+Vq1DSBX1g==
   dependencies:
-    "@deepseek-ai/cordis-plugin-loader" "~1.2.0-alpha.2"
-    "@deepseek-ai/cosmokit" "~1.10.0-alpha.2"
-    "@deepseek-ai/dsh-config-editor" "0.2.3-alpha.3"
-    "@deepseek-ai/dsh-util-values" "0.2.3-alpha.3"
+    "@deepseek-ai/cordis-plugin-loader" "~1.2.0"
+    "@deepseek-ai/cosmokit" "~1.10.0"
+    "@deepseek-ai/dsh-config-editor" "0.3.0-rc.1"
+    "@deepseek-ai/dsh-util-values" "0.3.0-rc.1"
     yaml "^2.8.1"
 
-"@deepseek-ai/dsh-timeout@0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-timeout/-/dsh-timeout-0.2.3-alpha.3.tgz#d7b6c9429f0c93621753efed064e6fa8ae789d87"
-  integrity sha512-WsG0D8GYCYsHhLK5uHmLHcZvD2hrhEVvYbKAVTcNp+67Hqoo/ICmgyl3z2oBJk4QqEX/yx1yBhQxbGZpjO+0kw==
+"@deepseek-ai/dsh-timeout@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-timeout/-/dsh-timeout-0.3.0-rc.1.tgz#175787be9ab7b483b2d8678b95022f5598549c76"
+  integrity sha512-x4gGIc1aiW/VTJ6WPcLaN1FA/a4k5K5PwtMN2gWA4W+ZryjxiZj1oL8sfYmNGuGpYL9XgiKa3D/T4e1Tda4ATQ==
 
-"@deepseek-ai/dsh-typert-protocol@0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-typert-protocol/-/dsh-typert-protocol-0.2.3-alpha.3.tgz#4dbb6b345c9f5824a0f3c5a743825a9453fac6a6"
-  integrity sha512-ZX72YfvS97XvSBrBHthnKwVK58CC7CxJQDkgu6qnBUChO44KwTKurDPmX4Yzb9VrmCCypqDHpU9CYN0BhDrifg==
+"@deepseek-ai/dsh-typert-protocol@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-typert-protocol/-/dsh-typert-protocol-0.3.0-rc.1.tgz#a15407a295fb97d112b3d7fa850c7de9e769d46c"
+  integrity sha512-7B0wh1P4akDh39SGLhxJDK7N8C3DU6ErAfufoK5PxQA2w06Kt8DCHIseoeAJ5eWe31WEdXE3FK69qzGNHHss1Q==
   dependencies:
-    "@deepseek-ai/dsh-brand" "0.2.3-alpha.3"
-    "@deepseek-ai/dsh-util-values" "0.2.3-alpha.3"
+    "@deepseek-ai/dsh-brand" "0.3.0-rc.1"
+    "@deepseek-ai/dsh-util-values" "0.3.0-rc.1"
     zod "4.6.6"
 
-"@deepseek-ai/dsh-util-values@0.2.3-alpha.3":
-  version "0.2.3-alpha.3"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-util-values/-/dsh-util-values-0.2.3-alpha.3.tgz#f0ff1605ac8434629711c91599442141423c0591"
-  integrity sha512-PlcllsmWnELCa3cyTVfOvPV85QRVDmidLvDObcSVgLDoPrZ+oIKStw4wZquT+DljRD52z0zjeavAz60alDBc4A==
+"@deepseek-ai/dsh-util-values@0.3.0-rc.1":
+  version "0.3.0-rc.1"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/dsh-util-values/-/dsh-util-values-0.3.0-rc.1.tgz#80f3ee825ff0102a7241016c20d499ba7748c18a"
+  integrity sha512-UPA1Y1AzybYVoMecD2XezMoQZBUDxpKRcnGSdtbpGX7V/VOZadNw4xKjfKTwIAgB4VO1xS7eAEWMAzApiuaUWw==
 
-"@deepseek-ai/schemastery@^3.20.0-alpha.2", "@deepseek-ai/schemastery@~3.20.0-alpha.2":
-  version "3.20.0-alpha.2"
-  resolved "https://registry.yarnpkg.com/@deepseek-ai/schemastery/-/schemastery-3.20.0-alpha.2.tgz#11d298a18f07c35585daffe373a762e7357ec163"
-  integrity sha512-o0WnC245W+eOuAEdcdJTF0tvF7N+/lhOLJqjwDCD2+jlLBhE7+90yOKkYCiGnKUlObica0fQCaJLaFH+TLpNLw==
+"@deepseek-ai/schemastery@~3.20.0":
+  version "3.20.0"
+  resolved "https://registry.yarnpkg.com/@deepseek-ai/schemastery/-/schemastery-3.20.0.tgz#e7bf26d9cc0412d8ab363e1aee3d0812255f2280"
+  integrity sha512-5jjK2uORfj3SK+mcoK+4gBCIDxuoL1mI3BQ5IDoAgRBQE98Znuxg6CBsyJAebuQY5iVbRfACFzggUg7qVW9B+Q==
   dependencies:
-    "@deepseek-ai/cosmokit" "~1.10.0-alpha.2"
+    "@deepseek-ai/cosmokit" "~1.10.0"
     "@standard-schema/spec" "^1.1.0"
 
 "@emnapi/core@2.0.0-beta.2":

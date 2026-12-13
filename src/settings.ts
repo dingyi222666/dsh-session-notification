@@ -65,8 +65,9 @@ export interface NotificationSettings {
   notificationMode: NotificationMode
   /** Master switch for sound playback. */
   soundEnabled: boolean
-  /** Master playback volume in [0, 1] (0–100%); the sound chain applies a
-   *  fixed loudness boost on top, so the scale itself never needs to exceed 1. */
+  /** Master playback volume in [0, 1] (0–100%). It scales the signal after
+   *  the loudness boost and limiter, so it is the whole output level: 100% is
+   *  as loud as the chain plays cleanly. */
   volume: number
   /** Per-kind preferences. */
   types: Record<NotificationType, NotificationTypeSettings>
@@ -84,7 +85,10 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = Object.freeze
   // a finished run.
   notificationMode: 'main-wait',
   soundEnabled: true,
-  volume: 0.6,
+  // The full clean level of the chain: the limiter used to pin every setting
+  // above ~50% to this same output, so 1 keeps the loudness users had while the
+  // slider gains real authority downward.
+  volume: 1,
   types: Object.freeze({
     completed: Object.freeze({ enabled: true, sound: 'chime' }),
     failed: Object.freeze({ enabled: true, sound: 'fault' }),

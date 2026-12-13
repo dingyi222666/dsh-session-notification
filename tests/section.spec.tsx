@@ -127,7 +127,9 @@ describe('NotificationsSection', () => {
   })
 
   it('writes the volume slider through setVolume', () => {
-    const callbacks = renderSection(stateOf())
+    const state = stateOf()
+    state.settings.volume = 0.6
+    const callbacks = renderSection(state)
     const slider = screen.getByRole('slider')
     expect(slider.getAttribute('aria-valuenow')).toBe('60')
     expect(slider.getAttribute('aria-valuemax')).toBe('100')
