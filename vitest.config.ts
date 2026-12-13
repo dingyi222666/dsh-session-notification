@@ -17,6 +17,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    setupFiles: [shim('tests/setup.ts')],
     include: ['tests/**/*.spec.ts', 'tests/**/*.spec.tsx'],
   },
 })

@@ -32,11 +32,11 @@ dsh web
 | 类型 | 触发时机 | 默认音效 |
 | --- | --- | --- |
 | 会话完成 | 一轮会话正常结束（`turn/end` completed） | 叮咚 |
-| 会话失败 | 一轮会话出错中断，或宿主上报 agent 错误 | 低鸣 |
+| 会话失败 | 一轮以错误节点结束，或宿主上报 agent 错误且本轮没有任何回答 | 低鸣 |
 | 问问题 | Agent 正在等你回答（`question/requested`） | 轻响 |
 | 权限请求 | Agent 请求执行需要授权的操作（`approval/requested`） | 警示 |
 
-每种类型都可以单独开关，也可以把提示音换成四种内置音效中的任意一种（或静音）。四种音效全部用 Web Audio 实时合成——不携带任何音频文件——整体音量用官方风格的滑块调节（0–100%）。播放链路带固定响度增益（约 +6 dB）和软限幅器，所有声音都明显更响且不失真；自定义音频走同一条链路。播放结束后共享 AudioContext 会立即挂起、下次响铃再恢复，闲置通知不会一直占着系统音频流（以及 macOS 的防睡眠断言）。
+每种类型都可以单独开关，也可以把提示音换成四种内置音效中的任意一种（或静音）。四种音效全部用 Web Audio 实时合成——不携带任何音频文件——整体音量用官方风格的滑块调节（0–100%）：播放链路先用固定响度增益（约 +6 dB）和软限幅器把音效归一化，音量级再缩放归一化后的结果，因此滑块覆盖的是完整范围，而不是被钉死的一个响度；自定义音频走同一条链路。播放结束后共享 AudioContext 会立即挂起、下次响铃再恢复，闲置通知不会一直占着系统音频流（以及 macOS 的防睡眠断言）。
 
 ## 自定义音频
 
@@ -90,7 +90,7 @@ desktop profile（`$DSH_HOME/profiles/desktop`）由桌面应用独占，CLI 会
 - `yarn run build` —— 构建浏览器包（`lib/client.js`）与 Node 半区（`lib/index.js`）。
 - `src/client/notification-service.ts` —— 引擎（事件判定）与分发器（开关/音效/通知门控）；`src/client/settings-store.ts` —— 设置栏桥接；`src/client/NotificationsSection.tsx` —— 设置栏 UI；`src/client/sounds.ts` 与 `src/client/custom-audio.ts` —— 内置与自定义音效。
 - `yarn test` —— 行为测试；`yarn run typecheck` —— 类型门禁。
-- dsh 0.2.3：`@deepseek-ai/dsh-*` 类型作为 devDependencies（`^0.2.3-alpha.3`；`@deepseek-ai/cordis` ~4.2.0-alpha.2、`@deepseek-ai/schemastery` ^3.20.0-alpha.2，与 dsh 包的 peer 依赖一致）从 npm 安装，不需要检出路径映射。0.2.3 把会话状态表拆成独立服务 `uiSession.sessionStatus`（由 `@deepseek-ai/dsh-client-ui-session-status` 提供），本插件的 `inject` 因此显式声明该服务——Cordis 会等待注入的服务出现，所以 0.2.3 之前的 dsh 上客户端半区不会激活，最低支持版本随之上调。
+- dsh 0.2.3 → 0.3.0：`@deepseek-ai/dsh-*` 类型作为 devDependencies（`0.3.0-rc.1`；`@deepseek-ai/cordis` ~4.2.0、`@deepseek-ai/schemastery` ~3.20.0，与 dsh 包的 peer 依赖一致）从 npm 安装，不需要检出路径映射。0.2.3 把会话状态表拆成独立服务 `uiSession.sessionStatus`（由 `@deepseek-ai/dsh-client-ui-session-status` 提供），本插件的 `inject` 因此显式声明该服务——Cordis 会等待注入的服务出现，所以 0.2.3 之前的 dsh 上客户端半区不会激活，最低支持版本随之上调。`engines.dsh` 写成显式区间 `>=0.2.3-alpha.1 <0.4.0-0`：带预发布下限的 caret 会展开成 `<0.3.0-0`，把 0.3.0 的所有预发布版都挡在兼容性检查之外。
 - Node 半区改动需要重启 `dsh web`；浏览器包改动重新 `yarn run build` 即可（`--dev` 模式会自动热更新）。
 
 ## 已知限制

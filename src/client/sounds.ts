@@ -65,9 +65,9 @@ export function patternDuration(pattern: SoundPattern): number {
   return end
 }
 
-/** Fixed loudness preamp applied after the master volume (≈ +6 dB). The
- *  volume slider stays 0–100%; this boost is what makes the sounds louder,
- *  and the soft limiter after it catches the overs instead of hard-clipping. */
+/** Fixed loudness preamp applied to the raw synthesis (≈ +6 dB). The volume
+ *  slider sits downstream of the limiter, so this boost normalizes the four
+ *  patterns to one level without ever canceling the slider. */
 const LOUDNESS_BOOST = 2
 
 /** Lead time between `currentTime` and the first scheduled note. */
@@ -92,14 +92,19 @@ const CUSTOM_IDLE_MARGIN_SECONDS = 0.25
  * (issue #6). Built-in patterns use their known duration; custom audio uses
  * the element's `ended` event.
  *
- * Signal chain: per-note gain → master (volume) → loudness boost → soft
- * limiter → destination. The boost raises every sound by a fixed amount at
- * any volume setting, and the limiter (threshold −1 dB, ratio 20) tames only
- * the peaks that would otherwise clip, so the loudest notes stay clean.
+ * Signal chain: per-note gain → loudness boost → soft limiter → master
+ * (volume) → destination. Normalizing before the volume node is what keeps the
+ * slider effective: with the limiter upstream it pins the output near full
+ * scale for every setting above its threshold, so mid-range moves changed
+ * nothing audible. The limiter (threshold −1 dB, ratio 20) still tames the
+ * overs of the boosted synthesis instead of hard-clipping them.
  */
 export class SoundPlayer {
   private context: AudioContext | undefined
-  private master: GainNode | undefined
+  /** The node every source connects to: the fixed loudness boost. */
+  private input: GainNode | undefined
+  /** The node the volume slider drives, last stage before the destination. */
+  private volumeNode: GainNode | undefined
   /** Pending idle-suspend timer; every new playback clears it. */
   private idleTimer: ReturnType<typeof setTimeout> | undefined
   /** Current custom-audio element and its per-play source node. */
@@ -119,10 +124,10 @@ export class SoundPlayer {
   play(sound: SoundId): void {
     if (sound === 'none' || sound === 'custom') return
     const context = this.ensureContext()
-    if (context === undefined || this.master === undefined) return
+    if (context === undefined || this.input === undefined || this.volumeNode === undefined) return
     const pattern = SOUND_PATTERNS[sound]
     const start = context.currentTime + START_LEAD_SECONDS
-    this.master.gain.setValueAtTime(clampVolume(this.volume()), start)
+    this.volumeNode.gain.setValueAtTime(clampVolume(this.volume()), start)
     let finalOscillator: OscillatorNode | undefined
     let finalStop = Number.NEGATIVE_INFINITY
     for (const note of pattern.notes) {
@@ -134,7 +139,7 @@ export class SoundPlayer {
       gain.gain.setValueAtTime(0, at)
       gain.gain.linearRampToValueAtTime(note.gain, at + 0.01)
       gain.gain.exponentialRampToValueAtTime(0.001, at + note.duration)
-      oscillator.connect(gain).connect(this.master)
+      oscillator.connect(gain).connect(this.input)
       const stop = at + note.duration + NOTE_TAIL_SECONDS
       oscillator.start(at)
       oscillator.stop(stop)
@@ -162,7 +167,6 @@ export class SoundPlayer {
     if (typeof AudioContext === 'undefined') return undefined
     if (this.context === undefined) {
       this.context = new AudioContext()
-      this.master = this.context.createGain()
       const boost = this.context.createGain()
       boost.gain.value = LOUDNESS_BOOST
       const limiter = this.context.createDynamicsCompressor()
@@ -173,7 +177,11 @@ export class SoundPlayer {
       limiter.ratio.value = 20
       limiter.attack.value = 0.001
       limiter.release.value = 0.05
-      this.master.connect(boost).connect(limiter).connect(this.context.destination)
+      const volumeNode = this.context.createGain()
+      volumeNode.gain.value = clampVolume(this.volume())
+      this.input = boost
+      this.volumeNode = volumeNode
+      boost.connect(limiter).connect(volumeNode).connect(this.context.destination)
     }
     if (this.context.state === 'suspended') void this.context.resume()
     return this.context
@@ -181,7 +189,7 @@ export class SoundPlayer {
 
   /**
    * Play a user-supplied audio file (data URL). The element's audio feeds the
-   * same master/boost/limiter chain through a MediaElementSource, so custom
+   * same boost/limiter/volume chain through a MediaElementSource, so custom
    * audio gets the same loudness treatment as the built-ins instead of being
    * capped at the element's own volume (browser maximum 1.0). When the source
    * cannot be created (unusual browsers), the element plays at the master
@@ -195,7 +203,7 @@ export class SoundPlayer {
   playCustom(dataUrl: string): void {
     if (typeof Audio === 'undefined') return
     const context = this.ensureContext()
-    if (context === undefined || this.master === undefined) {
+    if (context === undefined || this.input === undefined || this.volumeNode === undefined) {
       // No Web Audio: element-only playback at the master volume.
       const audio = new Audio(dataUrl)
       audio.volume = clampVolume(this.volume())
@@ -203,16 +211,16 @@ export class SoundPlayer {
       return
     }
     this.releaseCustomSource()
-    // The element feeds the shared gain node, which only `play()` updates;
-    // without this the slider keeps the value the last built-in sound left
-    // behind (issue #11). Set it at currentTime — the custom element starts
-    // immediately, unlike the scheduled built-in patterns.
-    this.master.gain.setValueAtTime(clampVolume(this.volume()), context.currentTime)
+    // The element feeds the shared volume node, which `play()` only updates at
+    // a scheduled start; without this the slider keeps the value the last
+    // built-in sound left behind (issue #11). Set it at currentTime — the
+    // custom element starts immediately, unlike the scheduled patterns.
+    this.volumeNode.gain.setValueAtTime(clampVolume(this.volume()), context.currentTime)
     const audio = new Audio(dataUrl)
     this.customAudio = audio
     try {
       const source = context.createMediaElementSource(audio)
-      source.connect(this.master)
+      source.connect(this.input)
       this.customSource = source
     } catch (_sourceFailed) {
       audio.volume = clampVolume(this.volume())
@@ -244,7 +252,8 @@ export class SoundPlayer {
     this.releaseCustomSource()
     const context = this.context
     this.context = undefined
-    this.master = undefined
+    this.input = undefined
+    this.volumeNode = undefined
     if (context !== undefined && context.state !== 'closed') void context.close()
   }
 

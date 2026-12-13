@@ -32,11 +32,11 @@ Everything lives in this plugin — no harness (host) changes:
 | Kind | When it fires | Default sound |
 | --- | --- | --- |
 | Session completed | A turn ends normally (`turn/end` completed) | chime |
-| Session failed | A turn breaks with an error, or the host reports an agent error | fault |
+| Session failed | A turn ends on an error node, or the host reports an agent error and the run left no answer | fault |
 | Question asked | The agent is waiting for your answer (`question/requested`) | pop |
 | Permission requested | The agent requests an authorized operation (`approval/requested`) | alert |
 
-Each kind can be enabled or disabled and reassigned to any of the four built-in sound effects (or muted). The four sounds are synthesized with Web Audio — no audio files are shipped — and the master volume is adjustable with the official-style slider (0–100%). A fixed loudness boost (~+6 dB) with a soft limiter on the playback chain makes every sound noticeably louder without distortion; custom audio feeds the same chain. The shared AudioContext is suspended as soon as playback is over and resumed by the next sound, so an idle notification never keeps the system audio stream (or a macOS sleep assertion) open.
+Each kind can be enabled or disabled and reassigned to any of the four built-in sound effects (or muted). The four sounds are synthesized with Web Audio — no audio files are shipped — and the master volume is adjustable with the official-style slider (0–100%): a fixed loudness boost (~+6 dB) and a soft limiter normalize the synthesis first, and the volume stage scales that result last, so the slider covers the whole range instead of one pinned output level; custom audio feeds the same chain. The shared AudioContext is suspended as soon as playback is over and resumed by the next sound, so an idle notification never keeps the system audio stream (or a macOS sleep assertion) open.
 
 ## Custom audio
 
@@ -90,7 +90,7 @@ The browser half watches the sessions list snapshot and each session's conversat
 - `yarn run build` — builds the browser bundle (`lib/client.js`) and the Node half (`lib/index.js`).
 - `src/client/notification-service.ts` — the engine (classification) and dispatcher (gating); `src/client/settings-store.ts` — the settings section bridge; `src/client/NotificationsSection.tsx` — the section UI; `src/client/sounds.ts` + `src/client/custom-audio.ts` — the built-in and custom sounds.
 - `yarn test` — behavior tests; `yarn run typecheck` — type gate.
-- dsh 0.2.3: the `@deepseek-ai/dsh-*` types install from npm as devDependencies (`^0.2.3-alpha.3`, with `@deepseek-ai/cordis` ~4.2.0-alpha.2 and `@deepseek-ai/schemastery` ^3.20.0-alpha.2 matching the dsh peers); no checkout path mappings. 0.2.3 split the Session status table into its own service `uiSession.sessionStatus`, provided by `@deepseek-ai/dsh-client-ui-session-status`, so this plugin's `inject` names it explicitly — Cordis waits for an injected service to appear, so the client half no longer activates on pre-0.2.3 dsh, which is why the minimum moved up.
+- dsh 0.2.3 → 0.3.0: the `@deepseek-ai/dsh-*` types install from npm as devDependencies (`0.3.0-rc.1`, with `@deepseek-ai/cordis` ~4.2.0 and `@deepseek-ai/schemastery` ~3.20.0 matching the dsh peers); no checkout path mappings. 0.2.3 split the Session status table into its own service `uiSession.sessionStatus`, provided by `@deepseek-ai/dsh-client-ui-session-status`, so this plugin's `inject` names it explicitly — Cordis waits for an injected service to appear, so the client half no longer activates on pre-0.2.3 dsh, which is why the minimum moved up. `engines.dsh` is the explicit range `>=0.2.3-alpha.1 <0.4.0-0`: a caret written with a prerelease floor expands to `<0.3.0-0`, which rejects every 0.3.0 prerelease and blocks the install on them.
 - Node-half changes need a `dsh web` restart; browser-bundle changes need a rebuild (`yarn run build`) — a `--dev` server hot-reloads them.
 
 ## Known limitations

@@ -162,8 +162,9 @@ export function apply(ctx: ClientContext): void {
    * Read one session's classification inputs from its current binding.
    * The session snapshot carries no chat view: the conversation nodes live in
    * the uiConversation chat target, materialized only while a reference
-   * retains the `conversation` facet (see `detailWithin`). Absent it,
-   * classification still has `lastAgentError`. The structural casts keep this
+   * retains the `conversation` facet (see `detailWithin`). Absent it, the only
+   * failure evidence left is a host agent-error with no answer behind it. The
+   * structural casts keep this
    * plugin independent of the owning packages' type merge order, and a
    * generation that ends mid-read degrades to "no detail".
    * @param id - session to read.
@@ -245,6 +246,10 @@ export function apply(ctx: ClientContext): void {
         for (const summary of Object.values(byId)) {
           if (summary.parentId !== parent || seen.has(summary.id)) continue
           seen.add(summary.id)
+          // Only a subagent fan-out is work the parent waits for. dsh 0.3.0
+          // also parents rewind children, and those are sidebar rows the user
+          // drives — holding the source's completion behind one would be wrong.
+          if (summary.origin !== 'subagent') continue
           if (summary.running) return true
           queue.push(summary.id)
         }

@@ -58,7 +58,7 @@ export interface SessionDetail {
   maxTurnErrorSeq: number
   /** Most recent failure message, when one is visible. */
   failureMessage: string | null
-  /** Host agent-error text, null when none. */
+  /** Host agent-error text, null when none. Sticky until the next prompt. */
   lastAgentError: string | null
   /** Text of the last assistant message (the final completion text); '' when none. */
   finalText: string
@@ -295,7 +295,12 @@ export class NotificationEngine {
       }
       const failed = detail !== undefined && (
         detail.maxTurnErrorSeq > run.baselineErrorSeq ||
-        (detail.lastAgentError !== null && detail.lastAgentError !== run.baselineAgentError)
+        // A host agent-error counts only when the run left no answer behind.
+        // `lastAgentError` is sticky (cleared by the next `prompt()`, not by a
+        // recovery), and a retried tool error inside a run that then answered
+        // normally used to announce a failure instead of a completion.
+        (detail.finalText === '' && detail.lastAgentError !== null
+          && detail.lastAgentError !== run.baselineAgentError)
       )
       const message = failed
         ? (detail?.failureMessage ?? detail?.lastAgentError ?? '')
@@ -347,9 +352,10 @@ export class NotificationEngine {
  * last assistant step (the chat view's `assistant-step` node) that carries
  * any; the run's subject is the latest human user message, so a notice names
  * the request it answered instead of the first-prompt session title. Failure
- * classification reads the chat view's turn-error nodes plus the session's
- * host agent-error. An absent chat target (session not opened) yields no
- * turn-error, final-text, or user-message facts, never a throw.
+ * classification reads the chat view's turn-error nodes, and the session's
+ * host agent-error only where no assistant text landed. An absent chat target
+ * (session not opened) yields no turn-error, final-text, or user-message
+ * facts, never a throw.
  * @param session - the session lifecycle snapshot (session-controller).
  * @param chat - the session's chat view snapshot, when one is materialized.
  * @returns the derived detail.
