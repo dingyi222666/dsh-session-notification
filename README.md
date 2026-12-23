@@ -44,7 +44,7 @@ Beyond the four built-in sounds, each kind accepts **your own audio file** (mp3/
 
 ## Browser notifications & the quiet default
 
-Browser (system-level) notifications are **off by default**; turning the switch on asks for the browser's permission first (a user gesture). Once granted, a notification is shown when the event's session is not the one you are reading, or when the tab is in the background. Notifications carry the **page's own icon** (the favicon the harness serves). A completed session's notification carries its **final reply text** (the last assistant message). **Clicking a notification** focuses the page and opens that session (Web and desktop alike). The Test notification button in the section sends one immediately to verify the channel once permission is granted.
+Browser (system-level) notifications are **off by default**; turning the switch on asks for the browser's permission first (a user gesture). Once granted, a notification is shown when the event's session is not the one you are reading, or when the tab is in the background. Notifications carry the **page's own icon** (the favicon the harness serves). A completed session's notification carries a **concise AI summary** of the final reply: the host asks the current default model to compress it to the configured limit (default **15 characters**, 5–60), and replies already within the limit are shown directly without a model call. Turn **AI summary for completed notifications** off to keep the original behavior (the final reply text, capped at 160 characters). When the summary cannot be produced, the completion notification still fires with just the session title. **Clicking a notification** focuses the page and opens that session (Web and desktop alike). The Test notification button in the section sends one immediately to verify the channel once permission is granted.
 
 The session you are reading stays **quiet by default** — its own events don't interrupt you while you are actually watching it. The **Current session alerts** picker widens that:
 
@@ -69,6 +69,7 @@ The plugin registers a **Notifications** section in the settings panel (Settings
 - **Browser notifications** master switch (+ permission state and an enable button),
 - **Current session alerts** picker (Hidden or minimized only / When switched away / Always),
 - **Notify for** picker (All sessions / Main only / Main, after subagents),
+- **AI summary for completed notifications** switch and character limit (default 15; 5–60),
 - **Sound** master switch,
 - **Volume** slider (0–100%),
 - one row per notification kind: enable switch, custom-audio upload, sound picker (the official dropdown menu), and a Preview button,
@@ -83,12 +84,13 @@ The browser half watches the sessions list snapshot and each session's conversat
 - A session's `running` edge true→false ends a run; the run is classified **failed** when a new `turn-error` node or a host `agent-error` appeared during it, otherwise **completed** (a failure that a retry recovered reads as completed).
 - A completion raises nothing while the host still has work that will start another turn by itself (a queued follow-up, or a goal round the driver still owes): that idle edge is a pause, and the continuation's own end notifies. A completed or failed notice is titled by the run's latest user message, falling back to the session title.
 - A pending-interaction edge (`question` / `approval`) raises the question / permission kinds, with the question text or the tool name+reason in the notification body.
+- With the AI summary on and a reply longer than the limit, the host asks the current default model through `ctx.llm.stream` (lowest reasoning effort, a small output-token cap, an 8-second deadline) and the page shows the result. A short reply, a disabled summary, or a failed/timed-out summary never blocks the notification.
 - Sessions already idle (or already pending) when the plugin loads raise nothing.
 
 ## Development
 
 - `yarn run build` — builds the browser bundle (`lib/client.js`) and the Node half (`lib/index.js`).
-- `src/client/notification-service.ts` — the engine (classification) and dispatcher (gating); `src/client/settings-store.ts` — the settings section bridge; `src/client/NotificationsSection.tsx` — the section UI; `src/client/sounds.ts` + `src/client/custom-audio.ts` — the built-in and custom sounds.
+- `src/client/notification-service.ts` — the engine (classification) and dispatcher (gating); `src/client/settings-store.ts` — the settings section bridge; `src/client/NotificationsSection.tsx` — the section UI; `src/client/sounds.ts` + `src/client/custom-audio.ts` — the built-in and custom sounds; `src/client/completion-summary.ts` — the page-side summary request; `src/summary.ts` — the host-half default-model summary route.
 - `yarn test` — behavior tests; `yarn run typecheck` — type gate.
 - dsh 0.2.3 → 0.3.0: the `@deepseek-ai/dsh-*` types install from npm as devDependencies (`0.3.0-rc.1`, with `@deepseek-ai/cordis` ~4.2.0 and `@deepseek-ai/schemastery` ~3.20.0 matching the dsh peers); no checkout path mappings. 0.2.3 split the Session status table into its own service `uiSession.sessionStatus`, provided by `@deepseek-ai/dsh-client-ui-session-status`, so this plugin's `inject` names it explicitly — Cordis waits for an injected service to appear, so the client half no longer activates on pre-0.2.3 dsh, which is why the minimum moved up. `engines.dsh` is the explicit range `>=0.2.3-alpha.1 <0.4.0-0`: a caret written with a prerelease floor expands to `<0.3.0-0`, which rejects every 0.3.0 prerelease and blocks the install on them.
 - Node-half changes need a `dsh web` restart; browser-bundle changes need a rebuild (`yarn run build`) — a `--dev` server hot-reloads them.
@@ -101,14 +103,15 @@ The browser half watches the sessions list snapshot and each session's conversat
 - The browser half is event-driven from the sessions list; it does not observe the raw event stream, so a run that starts and finishes between two list snapshots could in principle be missed (the host sends a status flip per edge, so this does not happen in practice).
 - Goal *activation* is process-local and never on the wire: a goal left `active` but disarmed (for example after a restart) reads as a continuation, so its idle edge stays unannounced until the goal changes or is resumed.
 - Background-job rosters are loaded only for the session you are viewing, so a job that finishes and wakes an idle session is invisible to the client at that idle edge; such a wake can still produce an early completion notice.
+- The AI completion summary uses the current **default model** and costs one extra model request per completed run whose final reply exceeds the limit. It needs a configured default model; if none is available, times out (8 s), or fails, the notification shows only the session title.
 
 ## Model Experience
 
-None. The plugin is a pure client-side observer over the already-logged session state; nothing here reaches a model request.
+With AI completion summary enabled (the default), a completed run whose final reply exceeds the configured limit makes one auxiliary request to the current default model through `ctx.llm.stream` (lowest reasoning effort, `maxTokens = max(512, limit × 16)`, 8-second deadline). The summary is used only in the notification and is not added to the session history. Short replies, a disabled summary, an unavailable model, a timeout, or a failure produce no summary.
 
 #### KV Cache effect
 
-None; this package neither assembles nor sends provider requests.
+None for the session's own request; the auxiliary summary request is a separate, non-history request.
 
 ## License
 

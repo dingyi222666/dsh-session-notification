@@ -229,6 +229,43 @@
   text-align: right;
 }
 
+/* Compact number field for the AI summary character limit. */
+.numberControl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.numberInput {
+  width: 64px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-module-platform);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+  text-align: right;
+}
+
+.numberInput:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.numberInput:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--dsw-alias-border-l3);
+}
+
+.numberUnit {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
 /* Hidden native file input: the visible control is the official capsule. */
 .fileInput {
   position: absolute;

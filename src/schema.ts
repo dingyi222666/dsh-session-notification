@@ -7,7 +7,8 @@
  */
 import z from '@deepseek-ai/schemastery'
 import {
-  CURRENT_NOTIFICATION_MODES, DEFAULT_NOTIFICATION_SETTINGS, NOTIFICATION_MODES, NOTIFICATION_TYPES, SOUND_IDS,
+  AI_SUMMARY_MAX_CHARS, AI_SUMMARY_MIN_CHARS, CURRENT_NOTIFICATION_MODES, DEFAULT_NOTIFICATION_SETTINGS, NOTIFICATION_MODES,
+  NOTIFICATION_TYPES, SOUND_IDS,
   type NotificationSettings, type NotificationType,
 } from './settings.ts'
 
@@ -34,6 +35,9 @@ export const NotificationSettingsSchema: z<PersistedNotificationSettings> = z.ob
   browserEnabled: z.boolean().default(DEFAULT_NOTIFICATION_SETTINGS.browserEnabled),
   currentNotificationMode: z.union([...CURRENT_NOTIFICATION_MODES]).default(DEFAULT_NOTIFICATION_SETTINGS.currentNotificationMode),
   notificationMode: z.union([...NOTIFICATION_MODES]).default(DEFAULT_NOTIFICATION_SETTINGS.notificationMode),
+  aiSummaryEnabled: z.boolean().default(DEFAULT_NOTIFICATION_SETTINGS.aiSummaryEnabled),
+  aiSummaryMaxChars: z.number().step(1).min(AI_SUMMARY_MIN_CHARS).max(AI_SUMMARY_MAX_CHARS)
+    .default(DEFAULT_NOTIFICATION_SETTINGS.aiSummaryMaxChars),
   soundEnabled: z.boolean().default(DEFAULT_NOTIFICATION_SETTINGS.soundEnabled),
   volume: z.number().min(0).max(1).default(DEFAULT_NOTIFICATION_SETTINGS.volume),
   types: z.object({

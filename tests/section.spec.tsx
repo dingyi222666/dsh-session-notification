@@ -33,6 +33,8 @@ function renderSection(state: NotificationsState, callbacks: Partial<Notificatio
     setBrowserEnabled: vi.fn(async () => {}),
     setCurrentNotificationMode: vi.fn(),
     setNotificationMode: vi.fn(),
+    setAiSummaryEnabled: vi.fn(),
+    setAiSummaryMaxChars: vi.fn(),
     setSoundEnabled: vi.fn(),
     setVolume: vi.fn(),
     setType: vi.fn(),
@@ -48,6 +50,8 @@ function renderSection(state: NotificationsState, callbacks: Partial<Notificatio
     setBrowserEnabled: ReturnType<typeof vi.fn>
     setCurrentNotificationMode: ReturnType<typeof vi.fn>
     setNotificationMode: ReturnType<typeof vi.fn>
+    setAiSummaryEnabled: ReturnType<typeof vi.fn>
+    setAiSummaryMaxChars: ReturnType<typeof vi.fn>
     setSoundEnabled: ReturnType<typeof vi.fn>
     setVolume: ReturnType<typeof vi.fn>
     setType: ReturnType<typeof vi.fn>
@@ -69,9 +73,9 @@ describe('NotificationsSection', () => {
     expect(screen.getByText(zh['type.permission.title'])).toBeTruthy()
   })
 
-  it('renders six switches: browser, sound, and one per kind', () => {
+  it('renders seven switches: browser, AI summary, sound, and one per kind', () => {
     renderSection(stateOf())
-    expect(screen.getAllByRole('switch')).toHaveLength(6)
+    expect(screen.getAllByRole('switch')).toHaveLength(7)
   })
 
   it('picks a current-session alert mode from the official menu', () => {
@@ -109,7 +113,7 @@ describe('NotificationsSection', () => {
   it('toggles a kind enable switch through setType', () => {
     const callbacks = renderSection(stateOf())
     const switches = screen.getAllByRole('switch')
-    fireEvent.click(switches[3]) // failed row switch (0 browser, 1 sound, 2 completed, 3 failed)
+    fireEvent.click(switches[4]) // failed row switch (0 browser, 1 AI summary, 2 sound, 3 completed, 4 failed)
     expect(callbacks.setType).toHaveBeenCalledWith('failed', { enabled: false })
   })
 
@@ -124,6 +128,33 @@ describe('NotificationsSection', () => {
     state.settings.types.completed = { enabled: true, sound: 'none' }
     renderSection(state)
     expect(screen.queryAllByText(zh['test.play'])).toHaveLength(3)
+  })
+
+  it('toggles the AI completion summary switch', () => {
+    const callbacks = renderSection(stateOf())
+    fireEvent.click(screen.getByLabelText(zh['summary.title']))
+    expect(callbacks.setAiSummaryEnabled).toHaveBeenCalledWith(false)
+  })
+
+  it('commits a clamped AI summary length on blur', () => {
+    const callbacks = renderSection(stateOf())
+    const input = screen.getByLabelText(zh['summary.length.label']) as HTMLInputElement
+    expect(input.value).toBe('15')
+    fireEvent.change(input, { target: { value: '10' } })
+    fireEvent.blur(input)
+    expect(callbacks.setAiSummaryMaxChars).toHaveBeenCalledWith(10)
+
+    fireEvent.change(input, { target: { value: '999' } })
+    fireEvent.blur(input)
+    expect(callbacks.setAiSummaryMaxChars).toHaveBeenLastCalledWith(60)
+  })
+
+  it('disables the AI summary length input while the summary is off', () => {
+    const state = stateOf()
+    state.settings.aiSummaryEnabled = false
+    renderSection(state)
+    const input = screen.getByLabelText(zh['summary.length.label']) as HTMLInputElement
+    expect(input.disabled).toBe(true)
   })
 
   it('writes the volume slider through setVolume', () => {

@@ -47,7 +47,7 @@ import type {
 // optionally so a composition without it keeps the plugin running.
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { CurrentNotificationMode, NotificationMode, NotificationSettings, NotificationType, SoundId } from '../settings.ts'
-import { DEFAULT_NOTIFICATION_SETTINGS } from '../settings.ts'
+import { AI_SUMMARY_MAX_CHARS, AI_SUMMARY_MIN_CHARS, DEFAULT_NOTIFICATION_SETTINGS } from '../settings.ts'
 import { createLocalSettingsScope } from './local-settings.ts'
 import { createTabCoordinator } from './tab-coordinator.ts'
 import { SoundPlayer } from './sounds.ts'
@@ -55,6 +55,7 @@ import {
   browserPermission, requestBrowserPermission, showBrowserNotification, NOTIFICATION_TAG_PREFIX,
 } from './browser-notify.ts'
 import { MAX_CUSTOM_AUDIO_BYTES, readCustomSound, readFileAsDataUrl, writeCustomSound } from './custom-audio.ts'
+import { summarizeCompletion } from './completion-summary.ts'
 import {
   NotificationDispatcher, NotificationEngine, sessionDetailOf,
   type ChatSnapshotLike, type PendingFacts, type SessionDetail,
@@ -156,6 +157,7 @@ export function apply(ctx: ClientContext): void {
     // `visibilityState` stays visible while another app is in front and this
     // window is still on screen; focus is the signal for that case.
     hasFocus: () => typeof document === 'undefined' || document.hasFocus(),
+    summarize: (text, maxChars) => summarizeCompletion(text, maxChars),
   })
 
   /**
@@ -305,10 +307,15 @@ export function apply(ctx: ClientContext): void {
   }), 'dsh-session-notification: pending watch')
 
   /** Persist one top-level preference through the scope, mirroring optimistically. */
-  const persist = (field: 'browserEnabled' | 'currentNotificationMode' | 'notificationMode' | 'soundEnabled' | 'volume', value: unknown): void => {
+  const persist = (
+    field: 'browserEnabled' | 'currentNotificationMode' | 'notificationMode' | 'aiSummaryEnabled' | 'aiSummaryMaxChars' | 'soundEnabled' | 'volume',
+    value: unknown,
+  ): void => {
     if (field === 'browserEnabled') bound?.setBrowserEnabled(value as boolean)
     else if (field === 'currentNotificationMode') bound?.setCurrentNotificationMode(value as CurrentNotificationMode)
     else if (field === 'notificationMode') bound?.setNotificationMode(value as NotificationMode)
+    else if (field === 'aiSummaryEnabled') bound?.setAiSummaryEnabled(value as boolean)
+    else if (field === 'aiSummaryMaxChars') bound?.setAiSummaryMaxChars(value as number)
     else if (field === 'soundEnabled') bound?.setSoundEnabled(value as boolean)
     else bound?.setVolume(value as number)
     void scope.set(field, value)
@@ -339,6 +346,11 @@ export function apply(ctx: ClientContext): void {
       },
       setCurrentNotificationMode: (mode) => { persist('currentNotificationMode', mode) },
       setNotificationMode: (mode) => { persist('notificationMode', mode) },
+      setAiSummaryEnabled: (enabled) => { persist('aiSummaryEnabled', enabled) },
+      setAiSummaryMaxChars: (maxChars) => {
+        if (!Number.isInteger(maxChars)) return
+        persist('aiSummaryMaxChars', Math.min(AI_SUMMARY_MAX_CHARS, Math.max(AI_SUMMARY_MIN_CHARS, maxChars)))
+      },
       setSoundEnabled: (enabled) => { persist('soundEnabled', enabled) },
       setVolume: (volume) => { persist('volume', Math.min(1, Math.max(0, volume))) },
       setType: (kind, patch) => { persistType(kind, patch) },

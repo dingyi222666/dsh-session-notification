@@ -2,7 +2,7 @@
  * Notification dispatcher gating: per-kind enable, sound, and browser
  * visibility rules.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { SessionId } from '@deepseek-ai/dsh-client-connection/client'
 import {
   NotificationDispatcher, type NotificationDispatcherDeps, type NotificationEvent,
@@ -57,12 +57,75 @@ describe('NotificationDispatcher', () => {
     expect(browser[0].tag).toBe('dsh-session-notification:completed')
   })
 
-  it('appends the final completion text to a completed notification body', () => {
-    const { deps, browser } = makeDeps()
+  it('appends a short completion text directly without calling the model', () => {
+    const summarize = vi.fn(async () => '不应调用')
+    const { deps, browser } = makeDeps({ summarize })
     const dispatcher = new NotificationDispatcher(deps)
-    dispatcher.dispatch({ ...event('completed'), detail: '这是最终完成文本。' })
+    dispatcher.dispatch({ ...event('completed'), detail: '  这是最终完成文本。  ' })
+    expect(summarize).not.toHaveBeenCalled()
     expect(browser).toHaveLength(1)
     expect(browser[0].body).toBe('「会话 a」已完成\n这是最终完成文本。')
+  })
+
+  it('uses the AI summary for a long completed reply', async () => {
+    const summarize = vi.fn(async () => '修复登录按钮')
+    const { deps, browser } = makeDeps({ summarize })
+    const longReply = '这是一段很长的最终回复，详细说明了登录按钮的修复过程和验证结果。'
+    new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: longReply })
+    await vi.waitFor(() => expect(browser).toHaveLength(1))
+    expect(summarize).toHaveBeenCalledWith(longReply, 15)
+    expect(browser[0].body).toBe('「会话 a」已完成\n修复登录按钮')
+  })
+
+  it('falls back to the title-only body when the AI summary is unavailable', async () => {
+    const summarize = vi.fn(async () => undefined)
+    const { deps, browser } = makeDeps({ summarize })
+    new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: '这是一段很长的最终回复，需要模型总结但没有结果。' })
+    await vi.waitFor(() => expect(browser).toHaveLength(1))
+    expect(browser[0].body).toBe('「会话 a」已完成')
+  })
+
+  it('plays the sound immediately while the AI summary is pending', async () => {
+    let resolve!: (summary: string | undefined) => void
+    const summarize = vi.fn(() => new Promise<string | undefined>((done) => { resolve = done }))
+    const { deps, browser, sounds } = makeDeps({ summarize })
+    new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: '这是一段很长的最终回复，需要模型总结。' })
+    expect(sounds).toEqual([{ sound: 'chime' }])
+    expect(browser).toHaveLength(0)
+    resolve('完成')
+    await vi.waitFor(() => expect(browser).toHaveLength(1))
+    expect(browser[0].body).toBe('「会话 a」已完成\n完成')
+  })
+
+  it('clips an AI summary that exceeds the configured limit', async () => {
+    const summarize = vi.fn(async () => '这是一段超过十个字的摘要内容。')
+    const { deps, browser, settings } = makeDeps({ summarize })
+    settings.aiSummaryMaxChars = 10
+    new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: '这是一段很长的最终回复，需要被压缩到十个字以内。' })
+    await vi.waitFor(() => expect(browser).toHaveLength(1))
+    expect(browser[0].body).toBe('「会话 a」已完成\n这是一段超过十个字的')
+  })
+
+  it('keeps the original capped final text when AI summary is off', () => {
+    const { deps, browser, settings } = makeDeps()
+    settings.aiSummaryEnabled = false
+    const longReply = '很长的回复'.repeat(40)
+    new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: longReply })
+    expect(browser).toHaveLength(1)
+    expect(browser[0].body).toBe(`「会话 a」已完成\n${longReply.slice(0, 159)}…`)
+  })
+
+  it('falls back to the title-only body when the summarizer rejects', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const summarize = vi.fn(async () => { throw new Error('model unavailable') })
+      const { deps, browser } = makeDeps({ summarize })
+      new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: '这是一段很长的最终回复，需要模型总结但调用失败。' })
+      await vi.waitFor(() => expect(browser).toHaveLength(1))
+      expect(browser[0].body).toBe('「会话 a」已完成')
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it('skips everything when the kind is disabled', () => {

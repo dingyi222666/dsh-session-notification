@@ -8,7 +8,7 @@
  * preview button. All copy rides the standard locale seat; reads go through
  * `useStore`, business writes through the injected controller callbacks.
  */
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import type {
   PropsLocale, PropsRuntime, PropsStore,
@@ -18,7 +18,9 @@ import {
   IconQuestionOutlineRegular, IconWarningOutlineRegular, Menu,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { NotificationsKey } from './locales.ts'
-import { CURRENT_NOTIFICATION_MODES, NOTIFICATION_MODES, SOUND_IDS } from '../settings.ts'
+import {
+  AI_SUMMARY_MAX_CHARS, AI_SUMMARY_MIN_CHARS, CURRENT_NOTIFICATION_MODES, NOTIFICATION_MODES, SOUND_IDS,
+} from '../settings.ts'
 import type {
   CurrentNotificationMode, NotificationMode, NotificationType, NotificationTypeSettings, SoundId,
 } from '../settings.ts'
@@ -34,6 +36,10 @@ export interface NotificationsSectionInjected {
   setCurrentNotificationMode: (mode: CurrentNotificationMode) => void
   /** Persist the notification scope (which sessions alert, subagent wait). */
   setNotificationMode: (mode: NotificationMode) => void
+  /** Persist whether completion notifications carry an AI summary. */
+  setAiSummaryEnabled: (enabled: boolean) => void
+  /** Persist the AI summary character limit. */
+  setAiSummaryMaxChars: (maxChars: number) => void
   /** Persist the sound master switch. */
   setSoundEnabled: (enabled: boolean) => void
   /** Persist the master volume. */
@@ -186,8 +192,8 @@ function VolumeSlider({ value, label, onChange }: {
  * @param props - composed slot props.
  */
 export function NotificationsSection({
-  t, useStore, setBrowserEnabled, setCurrentNotificationMode, setNotificationMode, setSoundEnabled, setVolume, setType, testSound,
-  requestPermission, testBrowserNotification, uploadCustomSound,
+  t, useStore, setBrowserEnabled, setCurrentNotificationMode, setNotificationMode, setAiSummaryEnabled, setAiSummaryMaxChars,
+  setSoundEnabled, setVolume, setType, testSound, requestPermission, testBrowserNotification, uploadCustomSound,
 }: NotificationsSectionProps) {
   const { settings, permission, customSounds } = useStore(state => state)
 
@@ -247,6 +253,23 @@ export function NotificationsSection({
           <div className={css.rowActions}>
             <SelectMenu t={t} label={t('mode.title')} value={settings.notificationMode}
               options={NOTIFICATION_MODES} labels={MODE_KEY} onSelect={setNotificationMode} />
+          </div>
+        </li>
+
+        <li className={css.row}>
+          <div className={css.rowText}>
+            <div className={css.rowTitle}>{t('summary.title')}</div>
+            <div className={css.desc}>{t('summary.desc')}</div>
+          </div>
+          <div className={css.rowActions}>
+            <SummaryLengthInput
+              value={settings.aiSummaryMaxChars}
+              label={t('summary.length.label')}
+              unit={t('summary.unit')}
+              disabled={!settings.aiSummaryEnabled}
+              onChange={setAiSummaryMaxChars}
+            />
+            <Switch on={settings.aiSummaryEnabled} label={t('summary.title')} onChange={setAiSummaryEnabled} />
           </div>
         </li>
 
@@ -358,6 +381,44 @@ function TypeRow({ Icon, iconSize, title, desc, type, customUrl, t, onTypeChange
         }}
       />
     </li>
+  )
+}
+
+/** Number field for the AI summary limit; commits a clamped integer on blur or Enter. */
+function SummaryLengthInput({ value, label, unit, disabled, onChange }: {
+  value: number
+  label: string
+  unit: string
+  disabled: boolean
+  onChange: (maxChars: number) => void
+}) {
+  const [draft, setDraft] = useState(String(value))
+  useEffect(() => { setDraft(String(value)) }, [value])
+  const commit = (): void => {
+    const parsed = Number.parseInt(draft, 10)
+    const next = Number.isFinite(parsed)
+      ? Math.min(AI_SUMMARY_MAX_CHARS, Math.max(AI_SUMMARY_MIN_CHARS, parsed))
+      : value
+    setDraft(String(next))
+    if (next !== value) onChange(next)
+  }
+  return (
+    <label className={css.numberControl}>
+      <input
+        className={css.numberInput}
+        type="number"
+        min={AI_SUMMARY_MIN_CHARS}
+        max={AI_SUMMARY_MAX_CHARS}
+        step={1}
+        value={draft}
+        disabled={disabled}
+        aria-label={label}
+        onChange={(event) => { setDraft(event.currentTarget.value) }}
+        onBlur={commit}
+        onKeyDown={(event) => { if (event.key === 'Enter') commit() }}
+      />
+      <span className={css.numberUnit}>{unit}</span>
+    </label>
   )
 }
 

@@ -37,6 +37,12 @@ export const NOTIFICATION_MODES = ['all', 'main', 'main-wait'] as const
 /** One notification-scope mode. */
 export type NotificationMode = typeof NOTIFICATION_MODES[number]
 
+/** Bounds for the AI completion-summary length, in characters. */
+export const AI_SUMMARY_MIN_CHARS = 5
+export const AI_SUMMARY_MAX_CHARS = 60
+/** Default maximum number of characters in an AI completion summary. */
+export const AI_SUMMARY_DEFAULT_CHARS = 15
+
 /**
  * The four built-in sound effects. Each notification kind defaults to one of
  * them and can be reassigned to any other (or to `none`).
@@ -63,6 +69,10 @@ export interface NotificationSettings {
   currentNotificationMode: CurrentNotificationMode
   /** Which sessions alert and whether the main session waits for subagents. */
   notificationMode: NotificationMode
+  /** Whether a completed run's notification carries an AI summary of the final reply. */
+  aiSummaryEnabled: boolean
+  /** Maximum characters in that AI summary (AI_SUMMARY_MIN_CHARS..AI_SUMMARY_MAX_CHARS). */
+  aiSummaryMaxChars: number
   /** Master switch for sound playback. */
   soundEnabled: boolean
   /** Master playback volume in [0, 1] (0–100%). It scales the signal after
@@ -84,6 +94,10 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = Object.freeze
   // would otherwise alert once per subagent, and a pause between waves is not
   // a finished run.
   notificationMode: 'main-wait',
+  // AI summary is on by default; users who prefer the full final reply can
+  // turn it off and get the original (160-character-capped) behavior back.
+  aiSummaryEnabled: true,
+  aiSummaryMaxChars: AI_SUMMARY_DEFAULT_CHARS,
   soundEnabled: true,
   // The full clean level of the chain: the limiter used to pin every setting
   // above ~50% to this same output, so 1 keeps the loudness users had while the
@@ -154,6 +168,11 @@ export function resolveNotificationSettings(raw: unknown): NotificationSettings 
   }
   const volume = typeof source.volume === 'number' && Number.isFinite(source.volume)
     ? Math.min(1, Math.max(0, source.volume)) : DEFAULT_NOTIFICATION_SETTINGS.volume
+  const aiSummaryMaxChars = typeof source.aiSummaryMaxChars === 'number'
+    && Number.isInteger(source.aiSummaryMaxChars)
+    && source.aiSummaryMaxChars >= AI_SUMMARY_MIN_CHARS
+    && source.aiSummaryMaxChars <= AI_SUMMARY_MAX_CHARS
+    ? source.aiSummaryMaxChars : DEFAULT_NOTIFICATION_SETTINGS.aiSummaryMaxChars
   // The current-session mode supersedes the legacy boolean notifyCurrent.
   const currentMode = (): CurrentNotificationMode => isCurrentNotificationMode(source.currentNotificationMode)
     ? source.currentNotificationMode
@@ -171,6 +190,9 @@ export function resolveNotificationSettings(raw: unknown): NotificationSettings 
       ? source.browserEnabled : DEFAULT_NOTIFICATION_SETTINGS.browserEnabled,
     currentNotificationMode: currentMode(),
     notificationMode: mode(),
+    aiSummaryEnabled: typeof source.aiSummaryEnabled === 'boolean'
+      ? source.aiSummaryEnabled : DEFAULT_NOTIFICATION_SETTINGS.aiSummaryEnabled,
+    aiSummaryMaxChars,
     soundEnabled: typeof source.soundEnabled === 'boolean'
       ? source.soundEnabled : DEFAULT_NOTIFICATION_SETTINGS.soundEnabled,
     volume,

@@ -25,6 +25,7 @@ import type {
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { NOTIFICATION_TAG_PREFIX } from './browser-notify.ts'
 import type { NotificationMode, NotificationSettings, NotificationType, SoundId } from '../settings.ts'
+import { charLength, collapseWhitespace, normalizeSummary } from '../summary-text.ts'
 
 /** Minimal structural view of the alpha chat target snapshot (ui-chat ChatSnapshot). */
 interface ChatViewNode {
@@ -444,6 +445,13 @@ export interface NotificationDispatcherDeps {
    * front. Optional — an absent reader counts as focused, the quiet side.
    */
   hasFocus?: () => boolean
+  /**
+   * Ask the host for an AI summary of a completed run's final reply, bounded
+   * to `maxChars` characters. Optional: when absent or when the promise
+   * resolves to undefined, an enabled AI summary falls back to the
+   * title-only notification instead of blocking or echoing the full reply.
+   */
+  summarize?: (text: string, maxChars: number) => Promise<string | undefined>
 }
 
 /**
@@ -478,12 +486,6 @@ export class NotificationDispatcher {
     const template = this.deps.t(`notify.${event.kind}.body`)
     const detail = truncateDetail(event.detail)
     const base = template.replaceAll('{title}', event.title)
-    // A completed run's detail is the final assistant text — show it on its
-    // own line so long-form content reads naturally; the other kinds embed
-    // the detail inline in their templates.
-    const body = event.kind === 'completed'
-      ? (detail.length > 0 ? `${base}\n${detail}` : base)
-      : base.replaceAll('{detail}', detail)
     if (settings.soundEnabled) {
       // The custom audio plays only when the kind's picker selects 自定义;
       // otherwise the selected built-in plays (a dormant custom file is inert).
@@ -495,6 +497,41 @@ export class NotificationDispatcher {
       }
     }
     if (!settings.browserEnabled) return
-    this.deps.showBrowser(title, body, `${NOTIFICATION_TAG_PREFIX}:${event.kind}`, event.sessionId)
+    const tag = `${NOTIFICATION_TAG_PREFIX}:${event.kind}`
+    if (event.kind !== 'completed') {
+      this.deps.showBrowser(title, base.replaceAll('{detail}', detail), tag, event.sessionId)
+      return
+    }
+    // AI summary off: keep the original behavior, appending the final reply
+    // text on its own line (capped at 160 characters).
+    if (!settings.aiSummaryEnabled) {
+      this.deps.showBrowser(title, detail.length > 0 ? `${base}\n${detail}` : base, tag, event.sessionId)
+      return
+    }
+    // AI summary on: a short reply is already concise and needs no model call.
+    const compact = collapseWhitespace(event.detail)
+    const maxChars = settings.aiSummaryMaxChars
+    if (compact.length === 0) {
+      this.deps.showBrowser(title, base, tag, event.sessionId)
+      return
+    }
+    if (charLength(compact) <= maxChars) {
+      this.deps.showBrowser(title, `${base}\n${compact}`, tag, event.sessionId)
+      return
+    }
+    const summarize = this.deps.summarize
+    if (summarize === undefined) {
+      this.deps.showBrowser(title, base, tag, event.sessionId)
+      return
+    }
+    // The sound already played above; the notification waits briefly for the
+    // summary, then always shows (title-only when the model is unavailable).
+    void summarize(event.detail, maxChars).then((summary) => {
+      const normalized = summary === undefined ? '' : normalizeSummary(summary, maxChars)
+      this.deps.showBrowser(title, normalized.length > 0 ? `${base}\n${normalized}` : base, tag, event.sessionId)
+    }, (error: unknown) => {
+      console.warn('[dsh-session-notification] AI completion summary failed', error)
+      this.deps.showBrowser(title, base, tag, event.sessionId)
+    })
   }
 }

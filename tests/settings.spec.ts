@@ -25,6 +25,24 @@ describe('resolveNotificationSettings', () => {
     expect(resolved.notificationMode).toBe('main-wait')
   })
 
+  it('defaults to an enabled 15-character AI completion summary', () => {
+    const resolved = resolveNotificationSettings(undefined)
+    expect(resolved.aiSummaryEnabled).toBe(true)
+    expect(resolved.aiSummaryMaxChars).toBe(15)
+  })
+
+  it('accepts only an integer AI summary length inside the allowed range', () => {
+    const lengthOf = (raw: unknown): number => resolveNotificationSettings(raw).aiSummaryMaxChars
+    expect(lengthOf({ aiSummaryMaxChars: 10 })).toBe(10)
+    expect(lengthOf({ aiSummaryMaxChars: 20 })).toBe(20)
+    expect(lengthOf({ aiSummaryMaxChars: 4 })).toBe(15)
+    expect(lengthOf({ aiSummaryMaxChars: 61 })).toBe(15)
+    expect(lengthOf({ aiSummaryMaxChars: 10.5 })).toBe(15)
+    expect(lengthOf({ aiSummaryMaxChars: '10' })).toBe(15)
+    expect(resolveNotificationSettings({ aiSummaryEnabled: false }).aiSummaryEnabled).toBe(false)
+    expect(resolveNotificationSettings({ aiSummaryEnabled: 'no' }).aiSummaryEnabled).toBe(true)
+  })
+
   it('resolves the current-session mode, migrating the legacy notifyCurrent boolean', () => {
     const modeOf = (raw: unknown): CurrentNotificationMode => resolveNotificationSettings(raw).currentNotificationMode
     for (const mode of CURRENT_NOTIFICATION_MODES) expect(modeOf({ currentNotificationMode: mode })).toBe(mode)

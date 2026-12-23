@@ -36,6 +36,8 @@ type NotificationsActions = {
   setBrowserEnabled: (draft: NotificationsState, enabled: boolean) => void
   setCurrentNotificationMode: (draft: NotificationsState, mode: CurrentNotificationMode) => void
   setNotificationMode: (draft: NotificationsState, mode: NotificationMode) => void
+  setAiSummaryEnabled: (draft: NotificationsState, enabled: boolean) => void
+  setAiSummaryMaxChars: (draft: NotificationsState, maxChars: number) => void
   setSoundEnabled: (draft: NotificationsState, enabled: boolean) => void
   setVolume: (draft: NotificationsState, volume: number) => void
   setType: (draft: NotificationsState, kind: NotificationType, patch: Partial<NotificationTypeSettings>) => void
@@ -74,6 +76,12 @@ export function createNotificationsStore(): EngineStoreHandle<NotificationsState
       },
       setNotificationMode: (draft, mode) => {
         draft.settings = { ...draft.settings, notificationMode: mode }
+      },
+      setAiSummaryEnabled: (draft, enabled) => {
+        draft.settings = { ...draft.settings, aiSummaryEnabled: enabled }
+      },
+      setAiSummaryMaxChars: (draft, maxChars) => {
+        draft.settings = { ...draft.settings, aiSummaryMaxChars: maxChars }
       },
       setSoundEnabled: (draft, enabled) => {
         draft.settings = { ...draft.settings, soundEnabled: enabled }
