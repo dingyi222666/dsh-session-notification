@@ -1,9 +1,3 @@
-/**
- * Notification plugin copy. Chinese is the source of truth; English mirrors
- * it key-for-key (the locale gate refuses an asymmetric pair).
- */
-
-/** Simplified Chinese dictionary (the key-set source of truth). */
 export const zh = {
   'nav': '通知',
   'section.title': '通知',
@@ -20,18 +14,18 @@ export const zh = {
   'mode.all': '全部会话',
   'mode.main': '只主会话',
   'mode.wait': '主会话 + 等子会话',
-  'summary.title': '简化完成通知输出',
-  'summary.desc': '开启后用当前默认模型把任务完成时的最终回复压缩成简短摘要，并可在右侧设置字数上限（默认 15 字）；关闭时保留原始回复（最多 160 字）。',
-  'summary.length.label': '摘要字数上限',
-  'summary.unit': '字',
+  'aiSummary.title': 'AI 总结完成通知',
+  'aiSummary.desc': '用辅助模型把完成通知总结为结果导向的一句话；模型可在插件设置中配置。',
+  'aiSummary.maxChars.label': '摘要字数上限',
+  'aiSummary.maxChars.unit': '字',
   'sound.title': '提示音',
   'sound.desc': '有通知时播放声音。',
   'volume.title': '音量',
   'volume.desc': '提示音整体音量。',
-  'type.completed.title': '任务完成',
-  'type.completed.desc': '一轮任务正常结束时提醒。',
-  'type.failed.title': '任务失败',
-  'type.failed.desc': '一轮任务出错中断时提醒。',
+  'type.completed.title': '会话完成',
+  'type.completed.desc': '一轮会话正常结束时提醒。',
+  'type.failed.title': '会话失败',
+  'type.failed.desc': '一轮会话出错中断时提醒。',
   'type.question.title': '问问题',
   'type.question.desc': 'Agent 正在向你提问、等待回答时提醒。',
   'type.permission.title': '权限请求',
@@ -53,19 +47,15 @@ export const zh = {
   'test.notification.body': '浏览器通知通道工作正常。',
   'custom.replace': '更换',
   'notify.completed.title': '任务完成',
-  'notify.completed.body': '「{title}」',
   'notify.failed.title': '任务失败',
-  'notify.failed.body': '「{title}」：{detail}',
   'notify.question.title': '等待回答',
-  'notify.question.body': '「{title}」向你提问：{detail}',
   'notify.permission.title': '权限请求',
-  'notify.permission.body': '「{title}」请求权限：{detail}',
+  'notify.body': '「{title}」',
+  'notify.body.withDetail': '「{title}」：{detail}',
 } satisfies Record<string, string>
 
-/** The notifications namespace key union. */
 export type NotificationsKey = keyof typeof zh
 
-/** English dictionary, checked complete against the zh key set. */
 export const en = {
   'nav': 'Notifications',
   'section.title': 'Notifications',
@@ -82,18 +72,18 @@ export const en = {
   'mode.all': 'All sessions',
   'mode.main': 'Main only',
   'mode.wait': 'Main, after subagents',
-  'summary.title': 'Shorten completed notifications',
-  'summary.desc': 'When on, summarize the final reply with the current default model and set the character limit on the right (default 15). When off, the original reply is kept (up to 160 characters).',
-  'summary.length.label': 'Summary length limit',
-  'summary.unit': 'chars',
+  'aiSummary.title': 'AI completion summary',
+  'aiSummary.desc': 'Use the auxiliary model to summarize completed tasks into one outcome line; configure the model in plugin settings.',
+  'aiSummary.maxChars.label': 'Summary length limit',
+  'aiSummary.maxChars.unit': 'words',
   'sound.title': 'Sound',
   'sound.desc': 'Play a sound when a notification fires.',
   'volume.title': 'Volume',
   'volume.desc': 'Master volume for notification sounds.',
-  'type.completed.title': 'Task completed',
-  'type.completed.desc': 'Alert when a task finishes normally.',
-  'type.failed.title': 'Task failed',
-  'type.failed.desc': 'Alert when a task stops with an error.',
+  'type.completed.title': 'Session completed',
+  'type.completed.desc': 'Alert when a turn finishes normally.',
+  'type.failed.title': 'Session failed',
+  'type.failed.desc': 'Alert when a turn breaks with an error.',
   'type.question.title': 'Question asked',
   'type.question.desc': 'Alert when the agent is asking you a question.',
   'type.permission.title': 'Permission requested',
@@ -115,11 +105,9 @@ export const en = {
   'test.notification.body': 'The browser notification channel works.',
   'custom.replace': 'Replace',
   'notify.completed.title': 'Task completed',
-  'notify.completed.body': '“{title}”',
   'notify.failed.title': 'Task failed',
-  'notify.failed.body': '“{title}”: {detail}',
   'notify.question.title': 'Answer needed',
-  'notify.question.body': '“{title}” asks you: {detail}',
   'notify.permission.title': 'Permission requested',
-  'notify.permission.body': '“{title}” requests permission: {detail}',
+  'notify.body': '“{title}”',
+  'notify.body.withDetail': '“{title}”: {detail}',
 } satisfies Record<NotificationsKey, string>

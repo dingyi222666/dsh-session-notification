@@ -21,7 +21,6 @@
  * removes plugin-owned tags on unload).
  */
 import { readFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
 import { basename, dirname, resolve as resolvePath } from 'node:path'
 import type { UserConfig } from 'tsdown'
 import { transform } from 'lightningcss'
@@ -103,10 +102,7 @@ export default [
         })
         const classMap: Record<string, string> = {}
         for (const [local, exp] of Object.entries(cssExports ?? {})) classMap[local] = exp.name
-        // One <style data-plugin> per module file. Refresh its text on every
-        // evaluation: an HMR rebuild changes the hashed class names, and a
-        // stale tag left by the previous build would otherwise make every
-        // className in the new module resolve to no rules.
+        // One <style data-plugin> per module file; updates in place on HMR reload.
         return [
           `const css = ${JSON.stringify(code.toString())};`,
           `const tagId = ${JSON.stringify(`${PLUGIN_ID}/${basename(fileId)}`)};`,
@@ -118,7 +114,7 @@ export default [
           '    tag.dataset.pluginCss = tagId;',
           '    document.head.appendChild(tag);',
           '  }',
-          '  if (tag.textContent !== css) tag.textContent = css;',
+          '  tag.textContent = css;',
           '}',
           `export default ${JSON.stringify(classMap)};`,
         ].join('\n')

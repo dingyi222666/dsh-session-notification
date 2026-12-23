@@ -1,73 +1,60 @@
-/**
- * Notifications settings section: the `settings.section` entry owned by the
- * notification plugin, in the settings-panel design language (models-page
- * vocabulary: 16/24 section title, 14/22 row names, 12/18 captions, capsule
- * controls). Master rows (browser notifications, sound, volume) plus one flat
- * hairline row per notification kind — each with an enable switch, the
- * kind's sound picker (the official Menu), a custom-audio upload, and a
- * preview button. All copy rides the standard locale seat; reads go through
- * `useStore`, business writes through the injected controller callbacks.
- */
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import type {
   PropsLocale, PropsRuntime, PropsStore,
-} from '@deepseek-ai/dsh-client-ui-slots'
+} from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
-  Button, IconAgentPresetOutlineRegular, IconCheckOutlineRegular, IconChevronDownOutlineRegular,
-  IconQuestionOutlineRegular, IconWarningOutlineRegular, Menu,
+  Button,
+  IconAgentPresetOutlineRegular,
+  IconCheckOutlineRegular,
+  IconChevronDownOutlineRegular,
+  IconQuestionOutlineRegular,
+  IconSpeakerOutlineMedium,
+  IconSpeakerOutlineRegular,
+  IconWarningOutlineRegular,
+  Input,
+  Menu,
+  Switch,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { NotificationsKey } from './locales.ts'
 import {
-  AI_SUMMARY_MAX_CHARS, AI_SUMMARY_MIN_CHARS, CURRENT_NOTIFICATION_MODES, NOTIFICATION_MODES, SOUND_IDS,
+  CURRENT_NOTIFICATION_MODES,
+  MAX_AI_SUMMARY_MAX_CHARS,
+  MIN_AI_SUMMARY_MAX_CHARS,
+  NOTIFICATION_MODES,
+  SOUND_IDS,
+  normalizeAiSummaryMaxChars,
 } from '../settings.ts'
 import type {
-  CurrentNotificationMode, NotificationMode, NotificationType, NotificationTypeSettings, SoundId,
+  CurrentNotificationMode,
+  NotificationMode,
+  NotificationSettings,
+  NotificationType,
+  NotificationTypeSettings,
+  SoundId,
 } from '../settings.ts'
 import type { createNotificationsStore } from './settings-store.ts'
 import css from './NotificationsSection.module.css'
 
-/** Injected business face: preference writes, sound preview, permission and
- *  custom-audio flows. */
 export interface NotificationsSectionInjected {
-  /** Persist the browser-notification master switch (grants permission first). */
   setBrowserEnabled: (enabled: boolean) => Promise<void>
-  /** Persist when the current session alerts. */
-  setCurrentNotificationMode: (mode: CurrentNotificationMode) => void
-  /** Persist the notification scope (which sessions alert, subagent wait). */
-  setNotificationMode: (mode: NotificationMode) => void
-  /** Persist whether completion notifications carry an AI summary. */
-  setAiSummaryEnabled: (enabled: boolean) => void
-  /** Persist the AI summary character limit. */
-  setAiSummaryMaxChars: (maxChars: number) => void
-  /** Persist the sound master switch. */
-  setSoundEnabled: (enabled: boolean) => void
-  /** Persist the master volume. */
-  setVolume: (volume: number) => void
-  /** Persist one per-kind preference. */
+  updateSettings: (patch: Partial<NotificationSettings>) => void
   setType: (kind: NotificationType, patch: Partial<NotificationTypeSettings>) => void
-  /** Preview one sound effect (custom carries the data URL). */
   testSound: (sound: SoundId, customUrl?: string) => void
-  /** Request browser notification permission (user gesture). */
   requestPermission: () => Promise<void>
-  /** Show one system notification immediately, to verify the channel. */
   testBrowserNotification: () => void
-  /** Store one kind's custom audio from a picked file. */
   uploadCustomSound: (kind: NotificationType, file: File) => Promise<void>
 }
 
-/** Full component props: runtime share + store share + locale seat + injected face. */
 export type NotificationsSectionProps =
   PropsRuntime<'settings.section'>
   & PropsStore<ReturnType<typeof createNotificationsStore>>
   & PropsLocale<'notifications'>
   & NotificationsSectionInjected
 
-/** Kind row metadata: icon, copy keys. */
 const KIND_ROWS: readonly {
   kind: NotificationType
   Icon: typeof IconCheckOutlineRegular
-  /** Glyph size override; the warning artwork's default grew 14 -> 16 in 0.1.7. */
   size?: number
   title: NotificationsKey
   desc: NotificationsKey
@@ -78,10 +65,8 @@ const KIND_ROWS: readonly {
   { kind: 'permission', Icon: IconAgentPresetOutlineRegular, title: 'type.permission.title', desc: 'type.permission.desc' },
 ]
 
-/** Sound menu entries: the four effects, Custom, then None. */
 const SOUND_OPTIONS: readonly SoundId[] = [...SOUND_IDS, 'custom', 'none']
 
-/** Copy key for each sound id (type-safe dynamic lookup for the Menu). */
 const SOUND_KEY: Record<SoundId, NotificationsKey> = {
   chime: 'sound.chime',
   fault: 'sound.fault',
@@ -91,34 +76,24 @@ const SOUND_KEY: Record<SoundId, NotificationsKey> = {
   custom: 'sound.custom',
 }
 
-/** Official switch: role=switch button with a track + thumb. */
-function Switch({ on, label, onChange }: {
-  on: boolean
-  label: string
-  onChange: (next: boolean) => void
-}) {
-  return (
-    <button
-      type="button"
-      className={css.switch}
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={() => { onChange(!on) }}
-    >
-      <span className={css.switchTrack} data-on={on || undefined} aria-hidden="true">
-        <span className={css.switchThumb} />
-      </span>
-    </button>
-  )
+const CURRENT_MODE_KEY: Record<CurrentNotificationMode, NotificationsKey> = {
+  hidden: 'current.mode.hidden',
+  unfocused: 'current.mode.unfocused',
+  always: 'current.mode.always',
 }
 
-/**
- * Official-style volume slider (no native range input): a track with a
- * filled portion and a draggable thumb, driven by pointer and keyboard.
- * The range is 0–100%; the sound chain's fixed loudness boost (see
- * sounds.ts) makes 100% noticeably louder than before.
- */
+const MODE_KEY: Record<NotificationMode, NotificationsKey> = {
+  all: 'mode.all',
+  main: 'mode.main',
+  'main-wait': 'mode.wait',
+}
+
+export function NotificationsSectionIcon({ size, active }: PropsRuntime<'settings.section.icon'>) {
+  return active
+    ? <IconSpeakerOutlineMedium size={size} aria-hidden="true" />
+    : <IconSpeakerOutlineRegular size={size} aria-hidden="true" />
+}
+
 function VolumeSlider({ value, label, onChange }: {
   value: number
   label: string
@@ -187,20 +162,64 @@ function VolumeSlider({ value, label, onChange }: {
   )
 }
 
-/**
- * Render the Notifications settings section.
- * @param props - composed slot props.
- */
+function SummaryMaxCharsInput({ value, label, unit, onCommit }: {
+  value: number
+  label: string
+  unit: string
+  onCommit: (next: number) => void
+}) {
+  const [draft, setDraft] = useState(String(value))
+
+  useEffect(() => {
+    setDraft(String(value))
+  }, [value])
+
+  const commit = (): void => {
+    const trimmed = draft.trim()
+    if (trimmed.length === 0) {
+      setDraft(String(value))
+      return
+    }
+    const parsed = Number(trimmed)
+    if (!Number.isFinite(parsed)) {
+      setDraft(String(value))
+      return
+    }
+    const normalized = normalizeAiSummaryMaxChars(parsed)
+    setDraft(String(normalized))
+    if (normalized !== value) onCommit(normalized)
+  }
+
+  return (
+    <div className={css.maxCharsControl}>
+      <Input
+        className={css.maxCharsInput}
+        type="number"
+        inputMode="numeric"
+        min={MIN_AI_SUMMARY_MAX_CHARS}
+        max={MAX_AI_SUMMARY_MAX_CHARS}
+        step={1}
+        aria-label={label}
+        value={draft}
+        onChange={(event) => { setDraft(event.currentTarget.value) }}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            commit()
+            event.currentTarget.blur()
+          }
+        }}
+      />
+      <span className={css.maxCharsUnit}>{unit}</span>
+    </div>
+  )
+}
+
 export function NotificationsSection({
-  t, useStore, setBrowserEnabled, setCurrentNotificationMode, setNotificationMode, setAiSummaryEnabled, setAiSummaryMaxChars,
-  setSoundEnabled, setVolume, setType, testSound, requestPermission, testBrowserNotification, uploadCustomSound,
+  t, useStore, setBrowserEnabled, updateSettings, setType, testSound,
+  requestPermission, testBrowserNotification, uploadCustomSound,
 }: NotificationsSectionProps) {
   const { settings, permission, customSounds } = useStore(state => state)
-
-  // The permission state is shown honestly: denied/unsupported explain why
-  // nothing can fire, and an enabled switch without permission reads as
-  // paused (permission was granted earlier and later revoked, or the
-  // preference predates a permission reset) with a re-grant affordance.
   const deniedLabel = permission === 'denied' ? t('permission.denied') : undefined
 
   return (
@@ -230,7 +249,11 @@ export function NotificationsSection({
             {settings.browserEnabled && permission !== 'granted' && (
               <span className={css.permissionState}>{t('permission.paused')}</span>
             )}
-            <Switch on={settings.browserEnabled} label={t('browser.title')} onChange={(next) => { void setBrowserEnabled(next) }} />
+            <Switch
+              checked={settings.browserEnabled}
+              label={t('browser.title')}
+              onChange={(next) => { void setBrowserEnabled(next) }}
+            />
           </div>
         </li>
 
@@ -240,8 +263,14 @@ export function NotificationsSection({
             <div className={css.desc}>{t('current.desc')}</div>
           </div>
           <div className={css.rowActions}>
-            <SelectMenu t={t} label={t('current.title')} value={settings.currentNotificationMode}
-              options={CURRENT_NOTIFICATION_MODES} labels={CURRENT_MODE_KEY} onSelect={setCurrentNotificationMode} />
+            <SelectMenu
+              t={t}
+              label={t('current.title')}
+              value={settings.currentNotificationMode}
+              options={CURRENT_NOTIFICATION_MODES}
+              labels={CURRENT_MODE_KEY}
+              onSelect={(currentNotificationMode) => { updateSettings({ currentNotificationMode }) }}
+            />
           </div>
         </li>
 
@@ -251,26 +280,36 @@ export function NotificationsSection({
             <div className={css.desc}>{t('mode.desc')}</div>
           </div>
           <div className={css.rowActions}>
-            <SelectMenu t={t} label={t('mode.title')} value={settings.notificationMode}
-              options={NOTIFICATION_MODES} labels={MODE_KEY} onSelect={setNotificationMode} />
+            <SelectMenu
+              t={t}
+              label={t('mode.title')}
+              value={settings.notificationMode}
+              options={NOTIFICATION_MODES}
+              labels={MODE_KEY}
+              onSelect={(notificationMode) => { updateSettings({ notificationMode }) }}
+            />
           </div>
         </li>
 
         <li className={css.row}>
           <div className={css.rowText}>
-            <div className={css.rowTitle}>{t('summary.title')}</div>
-            <div className={css.desc}>{t('summary.desc')}</div>
+            <div className={css.rowTitle}>{t('aiSummary.title')}</div>
+            <div className={css.desc}>{t('aiSummary.desc')}</div>
           </div>
           <div className={css.rowActions}>
             {settings.aiSummaryEnabled && (
-              <SummaryLengthInput
+              <SummaryMaxCharsInput
                 value={settings.aiSummaryMaxChars}
-                label={t('summary.length.label')}
-                unit={t('summary.unit')}
-                onChange={setAiSummaryMaxChars}
+                label={t('aiSummary.maxChars.label')}
+                unit={t('aiSummary.maxChars.unit')}
+                onCommit={(aiSummaryMaxChars) => { updateSettings({ aiSummaryMaxChars }) }}
               />
             )}
-            <Switch on={settings.aiSummaryEnabled} label={t('summary.title')} onChange={setAiSummaryEnabled} />
+            <Switch
+              checked={settings.aiSummaryEnabled}
+              label={t('aiSummary.title')}
+              onChange={(aiSummaryEnabled) => { updateSettings({ aiSummaryEnabled }) }}
+            />
           </div>
         </li>
 
@@ -280,7 +319,11 @@ export function NotificationsSection({
             <div className={css.desc}>{t('sound.desc')}</div>
           </div>
           <div className={css.rowActions}>
-            <Switch on={settings.soundEnabled} label={t('sound.title')} onChange={setSoundEnabled} />
+            <Switch
+              checked={settings.soundEnabled}
+              label={t('sound.title')}
+              onChange={(soundEnabled) => { updateSettings({ soundEnabled }) }}
+            />
           </div>
         </li>
 
@@ -290,7 +333,11 @@ export function NotificationsSection({
             <div className={css.desc}>{t('volume.desc')}</div>
           </div>
           <div className={css.rowActions}>
-            <VolumeSlider value={settings.volume} label={t('volume.title')} onChange={setVolume} />
+            <VolumeSlider
+              value={settings.volume}
+              label={t('volume.title')}
+              onChange={(volume) => { updateSettings({ volume }) }}
+            />
           </div>
         </li>
 
@@ -321,7 +368,6 @@ export function NotificationsSection({
   )
 }
 
-/** One notification-kind row: icon, copy, preview, picker (Custom included), switch. */
 function TypeRow({ Icon, iconSize, title, desc, type, customUrl, t, onTypeChange, onTest, onUpload }: {
   Icon: typeof IconCheckOutlineRegular
   iconSize?: number
@@ -338,8 +384,7 @@ function TypeRow({ Icon, iconSize, title, desc, type, customUrl, t, onTypeChange
   const hasCustom = customUrl !== undefined && customUrl.length > 0
   const customSelected = type.sound === 'custom'
   const audible = (customSelected && hasCustom) || (type.sound !== 'none' && type.sound !== 'custom')
-  /** Selecting 自定义 with no file yet opens the picker; with a file it just
-   *  selects. The uploaded file's handler persists the selection afterwards. */
+
   const handleSoundSelect = (sound: SoundId): void => {
     if (sound === 'custom' && !hasCustom) {
       fileRef.current?.click()
@@ -347,6 +392,7 @@ function TypeRow({ Icon, iconSize, title, desc, type, customUrl, t, onTypeChange
     }
     onTypeChange({ sound })
   }
+
   return (
     <li className={css.row}>
       <Icon className={css.rowIcon} size={iconSize} aria-hidden="true" />
@@ -365,9 +411,19 @@ function TypeRow({ Icon, iconSize, title, desc, type, customUrl, t, onTypeChange
             {t('test.play')}
           </Button>
         )}
-        <SelectMenu t={t} label={t('sound.title')} value={type.sound} options={SOUND_OPTIONS}
-          labels={SOUND_KEY} onSelect={handleSoundSelect} />
-        <Switch on={type.enabled} label={title} onChange={(next) => { onTypeChange({ enabled: next }) }} />
+        <SelectMenu
+          t={t}
+          label={t('sound.title')}
+          value={type.sound}
+          options={SOUND_OPTIONS}
+          labels={SOUND_KEY}
+          onSelect={handleSoundSelect}
+        />
+        <Switch
+          checked={type.enabled}
+          label={title}
+          onChange={(enabled) => { onTypeChange({ enabled }) }}
+        />
       </div>
       <input
         ref={fileRef}
@@ -385,57 +441,6 @@ function TypeRow({ Icon, iconSize, title, desc, type, customUrl, t, onTypeChange
   )
 }
 
-/** Number field for the AI summary limit; commits a clamped integer on blur or Enter. */
-function SummaryLengthInput({ value, label, unit, onChange }: {
-  value: number
-  label: string
-  unit: string
-  onChange: (maxChars: number) => void
-}) {
-  const [draft, setDraft] = useState(String(value))
-  useEffect(() => { setDraft(String(value)) }, [value])
-  const commit = (): void => {
-    const parsed = Number.parseInt(draft, 10)
-    const next = Number.isFinite(parsed)
-      ? Math.min(AI_SUMMARY_MAX_CHARS, Math.max(AI_SUMMARY_MIN_CHARS, parsed))
-      : value
-    setDraft(String(next))
-    if (next !== value) onChange(next)
-  }
-  return (
-    <label className={css.numberControl}>
-      <input
-        className={css.numberInput}
-        type="number"
-        min={AI_SUMMARY_MIN_CHARS}
-        max={AI_SUMMARY_MAX_CHARS}
-        step={1}
-        value={draft}
-        aria-label={label}
-        onChange={(event) => { setDraft(event.currentTarget.value) }}
-        onBlur={commit}
-        onKeyDown={(event) => { if (event.key === 'Enter') commit() }}
-      />
-      <span className={css.numberUnit}>{unit}</span>
-    </label>
-  )
-}
-
-/** Current-session alert-scope label per mode. */
-const CURRENT_MODE_KEY: Record<CurrentNotificationMode, NotificationsKey> = {
-  hidden: 'current.mode.hidden',
-  unfocused: 'current.mode.unfocused',
-  always: 'current.mode.always',
-}
-
-/** Notification-scope label per mode. */
-const MODE_KEY: Record<NotificationMode, NotificationsKey> = {
-  all: 'mode.all',
-  main: 'mode.main',
-  'main-wait': 'mode.wait',
-}
-
-/** One keyed dropdown selector over the official Menu (both scope pickers). */
 function SelectMenu<Mode extends string>({ t, label, value, options, labels, onSelect }: {
   t: (key: NotificationsKey) => string
   label: string

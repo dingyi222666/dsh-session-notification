@@ -6,3 +6,5 @@
 - insert:
     - id: dsh-session-notification
       name: '@dingyi222666/dsh-session-notification'
+    - id: auxiliary-model-session-notification-summary
+      name: '@deepseek-ai/dsh-auxiliary-model/slot'

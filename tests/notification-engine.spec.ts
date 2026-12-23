@@ -5,7 +5,7 @@
  * vitest.
  */
 import { describe, expect, it } from 'vitest'
-import type { SessionId } from '@deepseek-ai/dsh-client-connection/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 // dsh 0.1.3: session-list types live in the api-session-controller client.
 import type { SessionListState, SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import {
@@ -289,7 +289,7 @@ describe('NotificationEngine', () => {
   it('holds a main completion while subagents still run, then alerts once', async () => {
     let descendantsRunning = true
     const ports = makePorts({
-      detailOf: () => detail({ finalText: '全部完成' }),
+      detailOf: () => detail({ finalText: '全部完成', lastUserText: '跑完所有子任务' }),
       hasRunningDescendants: () => descendantsRunning,
     })
     const engine = new NotificationEngine(ports)
@@ -298,10 +298,10 @@ describe('NotificationEngine', () => {
     await flush()
     // The fan-out is not finished: the completion stays held.
     expect(ports.events).toEqual([])
-    // The last descendant settles; the next list frame releases it.
+    // The last descendant settles; the next list frame releases it with the held label.
     descendantsRunning = false
     engine.observe(list({ main: summary('main', false) }))
-    expect(ports.events).toEqual([{ kind: 'completed', sessionId: 'main', title: 'main', detail: '全部完成' }])
+    expect(ports.events).toEqual([{ kind: 'completed', sessionId: 'main', title: '跑完所有子任务', detail: '全部完成' }])
   })
 
   it('never holds a failure behind subagents', async () => {

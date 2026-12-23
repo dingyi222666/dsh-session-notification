@@ -3,7 +3,14 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  CURRENT_NOTIFICATION_MODES, DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_SOUND, resolveNotificationSettings,
+  CURRENT_NOTIFICATION_MODES,
+  DEFAULT_AI_SUMMARY_MAX_CHARS,
+  DEFAULT_NOTIFICATION_SETTINGS,
+  DEFAULT_SOUND,
+  MAX_AI_SUMMARY_MAX_CHARS,
+  MIN_AI_SUMMARY_MAX_CHARS,
+  normalizeAiSummaryMaxChars,
+  resolveNotificationSettings,
   type CurrentNotificationMode,
 } from '../src/settings.ts'
 
@@ -23,24 +30,6 @@ describe('resolveNotificationSettings', () => {
   it('defaults to main-session-only notifications after its subagents', () => {
     const resolved = resolveNotificationSettings(undefined)
     expect(resolved.notificationMode).toBe('main-wait')
-  })
-
-  it('defaults to an enabled 15-character AI completion summary', () => {
-    const resolved = resolveNotificationSettings(undefined)
-    expect(resolved.aiSummaryEnabled).toBe(true)
-    expect(resolved.aiSummaryMaxChars).toBe(15)
-  })
-
-  it('accepts only an integer AI summary length inside the allowed range', () => {
-    const lengthOf = (raw: unknown): number => resolveNotificationSettings(raw).aiSummaryMaxChars
-    expect(lengthOf({ aiSummaryMaxChars: 10 })).toBe(10)
-    expect(lengthOf({ aiSummaryMaxChars: 20 })).toBe(20)
-    expect(lengthOf({ aiSummaryMaxChars: 4 })).toBe(15)
-    expect(lengthOf({ aiSummaryMaxChars: 61 })).toBe(15)
-    expect(lengthOf({ aiSummaryMaxChars: 10.5 })).toBe(15)
-    expect(lengthOf({ aiSummaryMaxChars: '10' })).toBe(15)
-    expect(resolveNotificationSettings({ aiSummaryEnabled: false }).aiSummaryEnabled).toBe(false)
-    expect(resolveNotificationSettings({ aiSummaryEnabled: 'no' }).aiSummaryEnabled).toBe(true)
   })
 
   it('resolves the current-session mode, migrating the legacy notifyCurrent boolean', () => {
@@ -109,5 +98,18 @@ describe('resolveNotificationSettings', () => {
 
   it('ignores array-shaped sections', () => {
     expect(resolveNotificationSettings([1, 2, 3])).toEqual(DEFAULT_NOTIFICATION_SETTINGS)
+  })
+
+  it('defaults AI summary on with the default length limit and normalizes bounds', () => {
+    const resolved = resolveNotificationSettings(undefined)
+    expect(resolved.aiSummaryEnabled).toBe(true)
+    expect(resolved.aiSummaryMaxChars).toBe(DEFAULT_AI_SUMMARY_MAX_CHARS)
+
+    expect(resolveNotificationSettings({ aiSummaryEnabled: false }).aiSummaryEnabled).toBe(false)
+    expect(resolveNotificationSettings({ aiSummaryEnabled: 'nope' }).aiSummaryEnabled).toBe(true)
+    expect(normalizeAiSummaryMaxChars(1)).toBe(MIN_AI_SUMMARY_MAX_CHARS)
+    expect(normalizeAiSummaryMaxChars(999)).toBe(MAX_AI_SUMMARY_MAX_CHARS)
+    expect(normalizeAiSummaryMaxChars(22.6)).toBe(23)
+    expect(normalizeAiSummaryMaxChars('bad')).toBe(DEFAULT_AI_SUMMARY_MAX_CHARS)
   })
 })

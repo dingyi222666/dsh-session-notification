@@ -6,7 +6,7 @@
  * The global Notification is stubbed because jsdom does not implement it.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { RAISE_ROUTE } from '../src/raise-route.ts'
+import { RAISE_ROUTE } from '../src/routes.ts'
 import { browserPermission, showBrowserNotification } from '../src/client/browser-notify.ts'
 
 interface FakeNotificationInstance {

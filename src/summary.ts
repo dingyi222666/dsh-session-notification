@@ -1,263 +1,243 @@
-/**
- * Host-half AI completion summary.
- *
- * The notification dispatcher lives in the page, where no model service is
- * available. On completion it asks this same-origin route for a short summary
- * of the final assistant reply. The route uses the current default model and
- * `ctx.llm.stream` with a tight output-token cap and a low reasoning effort;
- * any missing service, timeout, or model failure degrades to no summary so the
- * notification itself is never blocked.
- */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
-import { AI_SUMMARY_MAX_CHARS, AI_SUMMARY_MIN_CHARS } from './settings.ts'
-import { collapseWhitespace, normalizeSummary, sliceChars } from './summary-text.ts'
-import {
-  SUMMARY_HEADER, SUMMARY_HEADER_VALUE, SUMMARY_MAX_INPUT_CHARS, SUMMARY_MAX_TITLE_CHARS, SUMMARY_ROUTE,
-} from './summary-route.ts'
+import { AuxiliaryModel, type AuxiliarySlot } from '@deepseek-ai/dsh-auxiliary-model'
+import type {} from '@deepseek-ai/dsh-agent-default-model'
+import type {} from '@deepseek-ai/dsh-host-webserver'
+import { BlockAssembler, createUserMessage, type ContextFormed, type GenerateOptions, type Message } from '@deepseek-ai/dsh-llm'
+import { SUMMARY_ROUTE, type CompletionSummaryRequest, type CompletionSummaryResponse } from './routes.ts'
+import { normalizeAiSummaryMaxChars } from './settings.ts'
 
-/** End-to-end deadline for one summary request. */
-export const SUMMARY_TIMEOUT_MS = 8000
-/** Largest accepted JSON request body. */
-export const SUMMARY_MAX_BODY_BYTES = 32 * 1024
-
-/** Minimal structural view of one `llm.stream` chunk. */
-interface SummaryStreamChunk {
-  type: string
-  text?: string
-  reason?: { kind?: string; failure?: { message?: string } }
-}
-
-/** Minimal structural view of the host `llm` service used here. */
-interface SummaryLlm {
-  stream(options: {
-    provider: string
-    model: string
-    reasoningEffort?: string
-    system?: string
-    messages: Array<{ role: 'user'; content: Array<{ type: 'text'; text: string }> }>
-    maxTokens?: number
-    signal?: AbortSignal
-  }): AsyncIterable<SummaryStreamChunk>
-  resolveModelInfo?(
-    provider: string,
-    model: string,
-    signal?: AbortSignal,
-  ): Promise<{ reasoning?: { efforts?: readonly { id: string }[] } } | undefined>
-}
-
-/** The default-model selection shape the route needs. */
-interface DefaultModelSelection {
-  provider: string
-  model: string
-  reasoningEffort?: string
-}
-
-/** Minimal structural view of `agentDefaultModel`. */
-interface DefaultModelService {
-  currentSelection(): DefaultModelSelection
-}
-
-/** Optional access to another Cordis service. */
-interface ServiceGetter {
-  get(name: string): unknown
-}
-
-/** Read an optional service without declaring it as a hard dependency. */
-function serviceOf<T>(ctx: Context, name: string): T | undefined {
-  const getter = (ctx as unknown as Partial<ServiceGetter>).get
-  if (typeof getter !== 'function') return undefined
-  try {
-    return getter.call(ctx, name) as T | undefined
-  } catch {
-    return undefined
+declare module '@deepseek-ai/dsh-llm/types' {
+  interface LlmRequestPurposeMap {
+    'session-notification-summary': true
   }
 }
 
-/** System instruction: an explicit, result-only one-liner in the reply's language. */
-export function summarySystemPrompt(maxChars: number): string {
-  return [
-    '你是一个极简的任务完成通知摘要助手。',
-    `根据用户给出的任务标题和最终回复，用不超过 ${maxChars} 个字的一句话说明结果，使用最终回复的主要语言。`,
-    '直接写用户需要知道的结果、结论、已完成的具体事项或下一步；保留关键对象、数字和结论，不要重复“任务完成”或任务标题。',
-    '删掉寒暄、客套、复述指令、过程描述和空泛承诺（如“好的”“收到”“我这就回复你”“请稍等”），不要照抄没有信息量的话。',
-    '只提取最终回复里真实出现的结果，不要编造未出现的结果、数字或结论。',
-    '只输出摘要本身，不要引号、Markdown、前缀、编号或解释，不要以句号结尾。',
-  ].join('\n')
+declare module '@deepseek-ai/dsh-llm' {
+  interface MessageSourceMap {
+    'dsh-session-notification': { kind: 'dsh-session-notification' } & ContextFormed
+  }
 }
 
-/** Read one request body up to a hard byte limit. */
-function readBody(req: IncomingMessage, limit: number): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = []
-    let size = 0
-    let done = false
-    req.on('data', (chunk: Buffer) => {
-      if (done) return
-      size += chunk.length
-      if (size > limit) {
-        done = true
-        reject(Object.assign(new Error('summary request body too large'), { code: 'TOO_LARGE' }))
-        return
-      }
-      chunks.push(chunk)
-    })
-    req.on('end', () => { if (!done) resolve(Buffer.concat(chunks).toString('utf8')) })
-    req.on('error', (error) => { if (!done) { done = true; reject(error) } })
-  })
-}
+export const SUMMARY_TASK_ID = 'session-notification-summary'
+export const SUMMARY_TIMEOUT_MS = 8_000
+export const SUMMARY_MAX_BODY_BYTES = 64 * 1024
+export const SUMMARY_MAX_INPUT_CHARS = 3_000
+export const SUMMARY_MAX_OUTPUT_TOKENS = 160
 
-/** Pick the model's least reasoning effort so a 15-character summary stays fast. */
-async function lowestReasoningEffort(
-  llm: SummaryLlm,
-  selection: DefaultModelSelection,
+const CJK_CHAR = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+const TOKEN_PATTERN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu
+const SURROUNDING_QUOTES = /^["'`「『“‘]+|["'`」』”’]+$/g
+const TRAILING_NOISE = /[\s,;:，；：、\-—–/]+$/
+
+export type CompletionSummarizer = (
+  input: CompletionSummaryRequest,
   signal: AbortSignal,
-): Promise<string | undefined> {
-  if (typeof llm.resolveModelInfo !== 'function') return selection.reasoningEffort
-  try {
-    const info = await llm.resolveModelInfo(selection.provider, selection.model, signal)
-    return info?.reasoning?.efforts?.[0]?.id ?? selection.reasoningEffort
-  } catch {
-    return selection.reasoningEffort
-  }
+) => Promise<string | null>
+
+export interface SummaryHandlerOptions {
+  timeoutMs?: number
+  maxBodyBytes?: number
 }
 
-/**
- * Summarize one assistant reply with the current default model. Returns
- * `undefined` when no model is available, the deadline expires, the stream
- * fails, or the model returns no usable text.
- * @param ctx - host context carrying optional `llm` and `agentDefaultModel`.
- * @param text - final assistant reply text.
- * @param maxChars - inclusive character limit for the returned summary.
- * @param title - task title used as context for a result-oriented summary.
- */
-export async function summarizeReply(ctx: Context, text: string, maxChars: number, title = ''): Promise<string | undefined> {
-  const llm = serviceOf<SummaryLlm>(ctx, 'llm')
-  const defaultModel = serviceOf<DefaultModelService>(ctx, 'agentDefaultModel')
-  const selection = defaultModel?.currentSelection()
-  if (llm === undefined || typeof llm.stream !== 'function' || selection === undefined) return undefined
-  if (typeof selection.provider !== 'string' || selection.provider.length === 0
-    || typeof selection.model !== 'string' || selection.model.length === 0) return undefined
-
-  const controller = new AbortController()
-  const timer = setTimeout(() => { controller.abort() }, SUMMARY_TIMEOUT_MS)
-  timer.unref?.()
-  try {
-    const effort = await lowestReasoningEffort(llm, selection, controller.signal)
-    if (controller.signal.aborted) return undefined
-    const input = sliceChars(text, SUMMARY_MAX_INPUT_CHARS)
-    const taskTitle = sliceChars(collapseWhitespace(title), SUMMARY_MAX_TITLE_CHARS)
-    const promptText = taskTitle.length > 0
-      ? `任务标题：${taskTitle}\n\n最终回复：\n${input}`
-      : `最终回复：\n${input}`
-    let raw = ''
-    for await (const chunk of llm.stream({
-      provider: selection.provider,
-      model: selection.model,
-      ...(effort === undefined ? {} : { reasoningEffort: effort }),
-      system: summarySystemPrompt(maxChars),
-      messages: [{ role: 'user', content: [{ type: 'text', text: promptText }] }],
-      // Reasoning models spend tokens on hidden reasoning even at the lowest
-      // effort; a 128-token cap left no room for the summary itself in a
-      // real DeepSeek-V4.1-Flash test, so keep a generous budget.
-      maxTokens: Math.max(512, maxChars * 16),
-      signal: controller.signal,
-    })) {
-      if (chunk.type === 'text-delta' && typeof chunk.text === 'string') raw += chunk.text
-      else if (chunk.type === 'finish' && (chunk.reason?.kind === 'error' || chunk.reason?.kind === 'aborted')) return undefined
-    }
-    const summary = normalizeSummary(raw, maxChars)
-    return summary.length > 0 ? summary : undefined
-  } catch (error) {
-    console.warn('[dsh-session-notification] AI completion summary failed', error)
-    return undefined
-  } finally {
-    clearTimeout(timer)
-  }
+function isCjk(text: string): boolean {
+  return CJK_CHAR.test(text)
 }
 
-/** Injectable summarizer for route tests. */
-export type SummaryFunction = (text: string, maxChars: number, title?: string) => Promise<string | undefined>
-
-/** Route dependencies; the real handler defaults to {@link summarizeReply}. */
-export interface SummaryRouteDeps {
-  summarize?: SummaryFunction
+/** Count summary units: 1 per CJK character, 1 per non-CJK word. */
+export function countSummaryUnits(text: string): number {
+  const matches = text.match(TOKEN_PATTERN)
+  return matches === null ? 0 : matches.length
 }
 
-/**
- * Build the summary route handler. Requests must be POST JSON carrying the
- * plugin header; bodies are bounded, and any summarizer failure still answers
- * 200 with `summary: null` so the page can show its concise fallback.
- * @param ctx - host context for the default summarizer.
- * @param deps - injectable summarizer for tests.
- */
-export function createSummaryHandler(
+/** Clean model output into a single plain-text line bounded by maxChars units. */
+export function normalizeSummaryText(raw: string, maxChars: number): string | null {
+  const limit = normalizeAiSummaryMaxChars(maxChars)
+  const cleaned = raw
+    .replace(/```[\s\S]*?```/g, match => match.replace(/```[^\n]*\n?|```/g, ' '))
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/^[\s>#*\-•·]+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(SURROUNDING_QUOTES, '')
+    .trim()
+  if (cleaned.length === 0) return null
+
+  const matches = [...cleaned.matchAll(TOKEN_PATTERN)]
+  if (matches.length <= limit) return cleaned
+
+  const last = matches[limit - 1]
+  const end = (last.index ?? 0) + last[0].length
+  const truncated = cleaned.slice(0, end).replace(TRAILING_NOISE, '').trim()
+  return truncated.length > 0 ? `${truncated}…` : null
+}
+
+function clipInput(text: string, maxChars: number): string {
+  const collapsed = text.replace(/\r\n/g, '\n').trim()
+  return collapsed.length <= maxChars ? collapsed : collapsed.slice(0, maxChars)
+}
+
+function buildPrompts(input: CompletionSummaryRequest): { system: string; user: string } {
+  const limit = normalizeAiSummaryMaxChars(input.maxChars)
+  const preferCjk = isCjk(`${input.title} ${input.detail}`) || input.locale?.toLowerCase().startsWith('zh') === true
+  const unit = preferCjk ? `${limit} Chinese characters` : `${limit} words`
+  const system = [
+    'Summarize the completed agent task for an OS notification.',
+    `Output ONE concise plain-text line within ${unit} stating the concrete result or key finding.`,
+    'Match the language of the input. No markdown, quotes, labels, prefixes, or filler.',
+    'State only facts present in the input.',
+  ].join(' ')
+  const title = clipInput(input.title, 200)
+  const detail = clipInput(input.detail, SUMMARY_MAX_INPUT_CHARS)
+  const user = title.length > 0 ? `Task: ${title}\n\nFinal reply:\n${detail}` : `Final reply:\n${detail}`
+  return { system, user }
+}
+
+/** Execute one completion-summary LLM call using the bound dsh 0.4 auxiliary slot. */
+export async function summarizeCompletion(
   ctx: Context,
-  deps: SummaryRouteDeps = {},
-): (req: IncomingMessage, res: ServerResponse) => void {
-  const summarize = deps.summarize ?? ((text: string, maxChars: number, title?: string) => summarizeReply(ctx, text, maxChars, title ?? ''))
-  const respond = (res: ServerResponse, status: number, payload?: unknown): void => {
-    if (payload === undefined) { res.writeHead(status).end(); return }
-    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify(payload))
+  slot: AuxiliarySlot,
+  input: CompletionSummaryRequest,
+  signal: AbortSignal,
+): Promise<string | null> {
+  const detail = input.detail.trim()
+  if (detail.length === 0) return null
+  const llm = ctx.get('llm')
+  if (llm === undefined) return null
+
+  signal.throwIfAborted()
+  const { route, configure } = await slot.resolve(
+    async () => ctx.get('agentDefaultModel')?.currentSelection(),
+    signal,
+  )
+  const { system, user } = buildPrompts({ ...input, detail })
+  const call = await llm.prepareCall({ ...route, maxTokens: SUMMARY_MAX_OUTPUT_TOKENS }, signal, configure)
+  const messages: Message[] = [createUserMessage({
+    content: [{ type: 'text', text: user }],
+    source: { kind: 'dsh-session-notification' },
+  })]
+  const options: GenerateOptions = {
+    ...call.config,
+    messages,
+    system,
+    purpose: 'session-notification-summary',
+    signal,
   }
-  return (req, res) => {
-    void (async () => {
-      if (req.method !== 'POST') { respond(res, 405); return }
-      if (req.headers[SUMMARY_HEADER] !== SUMMARY_HEADER_VALUE) { respond(res, 403); return }
-      const contentType = req.headers['content-type'] ?? ''
-      if (!contentType.toLowerCase().startsWith('application/json')) { respond(res, 415); return }
-      let body: string
-      try {
-        body = await readBody(req, SUMMARY_MAX_BODY_BYTES)
-      } catch (error) {
-        respond(res, (error as { code?: string }).code === 'TOO_LARGE' ? 413 : 400)
-        return
-      }
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(body)
-      } catch {
-        respond(res, 400)
-        return
-      }
-      const record = typeof parsed === 'object' && parsed !== null ? parsed as Record<string, unknown> : {}
-      const text = typeof record.text === 'string' ? record.text.trim() : ''
-      const title = typeof record.title === 'string'
-        ? sliceChars(collapseWhitespace(record.title), SUMMARY_MAX_TITLE_CHARS)
-        : ''
-      const maxChars = typeof record.maxChars === 'number' ? record.maxChars : Number.NaN
-      if (text.length === 0 || text.length > SUMMARY_MAX_INPUT_CHARS
-        || !Number.isInteger(maxChars) || maxChars < AI_SUMMARY_MIN_CHARS || maxChars > AI_SUMMARY_MAX_CHARS) {
-        respond(res, 400)
-        return
-      }
-      let summary: string | undefined
-      try {
-        summary = await summarize(text, maxChars, title)
-      } catch (error) {
-        console.warn('[dsh-session-notification] AI completion summary failed', error)
-      }
-      const normalized = summary === undefined ? '' : normalizeSummary(summary, maxChars)
-      respond(res, 200, { summary: normalized.length > 0 ? normalized : null })
-    })()
+
+  const assembler = new BlockAssembler()
+  for await (const chunk of call.stream(options)) {
+    signal.throwIfAborted()
+    assembler.push(chunk)
+  }
+  signal.throwIfAborted()
+  if (assembler.finish.kind !== 'stop' && assembler.finish.kind !== 'max-tokens') return null
+
+  const text = assembler.blocks()
+    .filter((block): block is Extract<typeof block, { type: 'text' }> => block.type === 'text')
+    .map(block => block.text)
+    .join('')
+  return normalizeSummaryText(text, input.maxChars)
+}
+
+async function readJsonBody(req: IncomingMessage, maxBytes: number): Promise<unknown> {
+  const chunks: Buffer[] = []
+  let total = 0
+  for await (const chunk of req) {
+    const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk as Buffer
+    total += buf.length
+    if (total > maxBytes) {
+      const error = new Error('payload too large') as Error & { status?: number }
+      error.status = 413
+      throw error
+    }
+    chunks.push(buf)
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown
+  } catch {
+    const error = new Error('invalid json') as Error & { status?: number }
+    error.status = 400
+    throw error
   }
 }
 
-/** The host web-server seam narrowed to exact route registration. */
-interface SummaryRouteHost {
-  register: (route: { kind: 'exact'; path: string; handler: (req: IncomingMessage, res: ServerResponse) => void }) => () => void
+function sendJson(res: ServerResponse, status: number, payload: CompletionSummaryResponse): void {
+  if (res.writableEnded) return
+  res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(payload))
 }
 
-/**
- * Register the summary route once the host web server exists.
- * @param ctx - host context.
- * @param deps - injectable summarizer for tests.
- */
-export function registerSummaryRoute(ctx: Context, deps: SummaryRouteDeps = {}): void {
+export function createSummaryHandler(
+  summarize: CompletionSummarizer,
+  options: SummaryHandlerOptions = {},
+): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
+  const timeoutMs = options.timeoutMs ?? SUMMARY_TIMEOUT_MS
+  const maxBodyBytes = options.maxBodyBytes ?? SUMMARY_MAX_BODY_BYTES
+
+  return async (req, res) => {
+    if (req.method !== 'POST') {
+      res.writeHead(405).end()
+      return
+    }
+    let raw: unknown
+    try {
+      raw = await readJsonBody(req, maxBodyBytes)
+    } catch (error) {
+      const status = (error as { status?: number }).status ?? 400
+      res.writeHead(status).end()
+      return
+    }
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      res.writeHead(400).end()
+      return
+    }
+    const body = raw as Record<string, unknown>
+    const detail = typeof body.detail === 'string' ? body.detail.trim() : ''
+    if (detail.length === 0) {
+      sendJson(res, 200, { summary: null })
+      return
+    }
+
+    const request: CompletionSummaryRequest = {
+      title: typeof body.title === 'string' ? body.title : '',
+      detail,
+      maxChars: normalizeAiSummaryMaxChars(body.maxChars),
+      ...(typeof body.locale === 'string' ? { locale: body.locale } : {}),
+    }
+
+    const clientClosed = new AbortController()
+    const onClose = () => {
+      if (!res.writableEnded) clientClosed.abort()
+    }
+    res.on('close', onClose)
+    try {
+      const signal = AbortSignal.any([clientClosed.signal, AbortSignal.timeout(timeoutMs)])
+      const summary = await summarize(request, signal)
+      sendJson(res, 200, { summary: summary === null ? null : normalizeSummaryText(summary, request.maxChars) })
+    } catch {
+      sendJson(res, 200, { summary: null })
+    } finally {
+      res.off('close', onClose)
+    }
+  }
+}
+
+export function registerCompletionSummary(ctx: Context): void {
+  const slot = AuxiliaryModel.bindSlot(ctx, {
+    id: SUMMARY_TASK_ID,
+    defaultModel: 'auxiliary',
+    defaultEffort: 'lowest',
+    label: {
+      en: 'Notification summaries',
+      zh: '通知摘要',
+    },
+  }, 'bundle')
+
   ctx.inject(['webServer'], (webCtx) => {
-    const { webServer } = webCtx as unknown as { webServer?: SummaryRouteHost }
-    if (webServer === undefined) return
-    const dispose = webServer.register({ kind: 'exact', path: SUMMARY_ROUTE, handler: createSummaryHandler(ctx, deps) })
+    if (webCtx.webServer === undefined) return
+    const handler = createSummaryHandler((input, signal) => summarizeCompletion(webCtx, slot, input, signal))
+    const dispose = webCtx.webServer.register({ kind: 'exact', path: SUMMARY_ROUTE, handler })
     webCtx.effect(() => dispose, 'dsh-session-notification: summary route')
   })
 }

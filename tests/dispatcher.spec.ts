@@ -1,9 +1,5 @@
-/**
- * Notification dispatcher gating: per-kind enable, sound, and browser
- * visibility rules.
- */
 import { describe, expect, it, vi } from 'vitest'
-import type { SessionId } from '@deepseek-ai/dsh-client-connection/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   NotificationDispatcher, type NotificationDispatcherDeps, type NotificationEvent,
 } from '../src/client/notification-service.ts'
@@ -24,8 +20,6 @@ function makeDeps(overrides: Partial<NotificationDispatcherDeps> = {}): {
   const sounds: Array<{ sound: SoundId; customUrl?: string }> = []
   const browser: Array<{ title: string; body: string; tag: string; sessionId: SessionId }> = []
   const settings: NotificationSettings = structuredClone(DEFAULT_NOTIFICATION_SETTINGS)
-  // The shipped default keeps browser notifications off; these tests focus on
-  // the browser path, so enable it unless a test flips it off explicitly.
   settings.browserEnabled = true
   return {
     deps: {
@@ -51,97 +45,79 @@ describe('NotificationDispatcher', () => {
     dispatcher.dispatch(event('completed'))
     expect(sounds).toEqual([{ sound: 'chime' }])
     expect(browser).toHaveLength(1)
-    expect(browser[0].title).toBe('任务完成')
-    expect(browser[0].body).toContain('会话 a')
-    // One tag per kind: a same-kind burst collapses, kinds never replace
-    // each other's banner.
+    expect(browser[0].title).toBe(zh['notify.completed.title'])
+    expect(browser[0].body).toBe('「会话 a」')
     expect(browser[0].tag).toBe('dsh-session-notification:completed')
   })
 
-  it('appends a short completion text directly without calling the model', () => {
-    const summarize = vi.fn(async () => '不应调用')
-    const { deps, browser } = makeDeps({ summarize })
+  it('includes the completion detail inline when no summarizer is wired', () => {
+    const { deps, browser } = makeDeps()
     const dispatcher = new NotificationDispatcher(deps)
-    dispatcher.dispatch({ ...event('completed'), detail: '  这是最终完成文本。  ' })
-    expect(summarize).not.toHaveBeenCalled()
+    dispatcher.dispatch({ ...event('completed'), detail: '这是最终完成文本。' })
     expect(browser).toHaveLength(1)
-    expect(browser[0].body).toBe('「会话 a」\n这是最终完成文本。')
+    expect(browser[0].body).toBe('「会话 a」：这是最终完成文本。')
   })
 
-  it('drops a short filler reply instead of echoing it', () => {
-    const summarize = vi.fn(async () => '不应调用')
-    const { deps, browser } = makeDeps({ summarize })
-    const dispatcher = new NotificationDispatcher(deps)
-    dispatcher.dispatch({
-      ...event('completed'),
-      title: '回复10个字',
-      detail: '好的，我这就回复你。',
+  it('summarizes completed browser notifications asynchronously while playing sound immediately', async () => {
+    let resolveSummary: ((value: string | null) => void) | undefined
+    const summarize = vi.fn(() => new Promise<string | null>((resolve) => { resolveSummary = resolve }))
+    const { deps, sounds, browser, settings } = makeDeps({
+      summarize,
+      locale: () => 'zh',
     })
-    expect(summarize).not.toHaveBeenCalled()
-    expect(browser).toHaveLength(1)
-    expect(browser[0].title).toBe('任务完成')
-    expect(browser[0].body).toBe('「回复10个字」')
-  })
+    settings.aiSummaryMaxChars = 20
 
-  it('uses the AI summary for a long completed reply', async () => {
-    const summarize = vi.fn(async () => '修复登录按钮')
-    const { deps, browser } = makeDeps({ summarize })
-    const longReply = '这是一段很长的最终回复，详细说明了登录按钮的修复过程和验证结果。'
-    new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: longReply })
-    await vi.waitFor(() => expect(browser).toHaveLength(1))
-    expect(summarize).toHaveBeenCalledWith(longReply, 15, '会话 a')
-    expect(browser[0].body).toBe('「会话 a」\n修复登录按钮')
-  })
+    const pending = new NotificationDispatcher(deps).dispatch({
+      ...event('completed'),
+      detail: '重构了摘要模块并补齐所有单元测试。',
+    })
 
-  it('falls back to the title-only body when the AI summary is unavailable', async () => {
-    const summarize = vi.fn(async () => undefined)
-    const { deps, browser } = makeDeps({ summarize })
-    new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: '这是一段很长的最终回复，需要模型总结但没有结果。' })
-    await vi.waitFor(() => expect(browser).toHaveLength(1))
-    expect(browser[0].body).toBe('「会话 a」')
-  })
-
-  it('plays the sound immediately while the AI summary is pending', async () => {
-    let resolve!: (summary: string | undefined) => void
-    const summarize = vi.fn(() => new Promise<string | undefined>((done) => { resolve = done }))
-    const { deps, browser, sounds } = makeDeps({ summarize })
-    new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: '这是一段很长的最终回复，需要模型总结。' })
     expect(sounds).toEqual([{ sound: 'chime' }])
     expect(browser).toHaveLength(0)
-    resolve('完成')
-    await vi.waitFor(() => expect(browser).toHaveLength(1))
-    expect(browser[0].body).toBe('「会话 a」\n完成')
-  })
+    expect(summarize).toHaveBeenCalledWith({
+      title: '会话 a',
+      detail: '重构了摘要模块并补齐所有单元测试。',
+      maxChars: 20,
+      locale: 'zh',
+    })
 
-  it('clips an AI summary that exceeds the configured limit', async () => {
-    const summarize = vi.fn(async () => '这是一段超过十个字的摘要内容。')
-    const { deps, browser, settings } = makeDeps({ summarize })
-    settings.aiSummaryMaxChars = 10
-    new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: '这是一段很长的最终回复，需要被压缩到十个字以内。' })
-    await vi.waitFor(() => expect(browser).toHaveLength(1))
-    expect(browser[0].body).toBe('「会话 a」\n这是一段超过十个字的')
-  })
+    resolveSummary?.('已重构摘要模块并补齐测试')
+    await pending
 
-  it('keeps the original capped final text when AI summary is off', () => {
-    const { deps, browser, settings } = makeDeps()
-    settings.aiSummaryEnabled = false
-    const longReply = '很长的回复'.repeat(40)
-    new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: longReply })
     expect(browser).toHaveLength(1)
-    expect(browser[0].body).toBe(`「会话 a」\n${longReply.slice(0, 159)}…`)
+    expect(browser[0].body).toBe('「会话 a」：已重构摘要模块并补齐测试')
   })
 
-  it('falls back to the title-only body when the summarizer rejects', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    try {
-      const summarize = vi.fn(async () => { throw new Error('model unavailable') })
-      const { deps, browser } = makeDeps({ summarize })
-      new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: '这是一段很长的最终回复，需要模型总结但调用失败。' })
-      await vi.waitFor(() => expect(browser).toHaveLength(1))
-      expect(browser[0].body).toBe('「会话 a」')
-    } finally {
-      warn.mockRestore()
-    }
+  it('falls back to truncated raw detail when the summarizer returns null or throws', async () => {
+    const { deps: depsNull, browser: browserNull } = makeDeps({
+      summarize: async () => null,
+    })
+    await new NotificationDispatcher(depsNull).dispatch({ ...event('completed'), detail: '原始回复' })
+    expect(browserNull[0].body).toBe('「会话 a」：原始回复')
+
+    const { deps: depsErr, browser: browserErr } = makeDeps({
+      summarize: async () => { throw new Error('network down') },
+    })
+    await new NotificationDispatcher(depsErr).dispatch({ ...event('completed'), detail: '原始回复' })
+    expect(browserErr[0].body).toBe('「会话 a」：原始回复')
+  })
+
+  it('skips AI summary when disabled, non-completed, empty detail, or browser notifications are off', () => {
+    const summarize = vi.fn(async () => '摘要')
+    const { deps, browser, settings } = makeDeps({ summarize })
+    const dispatcher = new NotificationDispatcher(deps)
+
+    settings.aiSummaryEnabled = false
+    dispatcher.dispatch({ ...event('completed'), detail: '详细内容' })
+    expect(summarize).not.toHaveBeenCalled()
+    expect(browser).toHaveLength(1)
+
+    settings.aiSummaryEnabled = true
+    dispatcher.dispatch({ ...event('failed'), detail: 'boom' })
+    dispatcher.dispatch({ ...event('completed'), detail: '   ' })
+    settings.browserEnabled = false
+    dispatcher.dispatch({ ...event('completed'), detail: '详细内容' })
+    expect(summarize).not.toHaveBeenCalled()
   })
 
   it('skips everything when the kind is disabled', () => {
@@ -171,9 +147,6 @@ describe('NotificationDispatcher', () => {
     expect(browser).toEqual([])
   })
 
-  // The current session alerts only while the user is away from it: a
-  // backgrounded window counts for every mode, another application in front
-  // only for 'unfocused', and 'always' never stays quiet.
   it.each([
     ['hidden', true, false, false],
     ['hidden', true, true, true],
@@ -261,10 +234,9 @@ describe('NotificationDispatcher', () => {
 
   it('interpolates the title and detail into the body', () => {
     const { deps, browser } = makeDeps({
-      t: (key: string) => key === 'notify.failed.body' ? '“{title}” failed: {detail}' : key,
+      t: (key: string) => key === 'notify.body.withDetail' ? '“{title}”: {detail}' : key,
     })
     new NotificationDispatcher(deps).dispatch({ ...event('failed'), detail: 'boom' })
-    expect(browser[0].body).toContain('会话 a')
-    expect(browser[0].body).toContain('boom')
+    expect(browser[0].body).toBe('“会话 a”: boom')
   })
 })
