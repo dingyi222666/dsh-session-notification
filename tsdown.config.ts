@@ -103,16 +103,22 @@ export default [
         })
         const classMap: Record<string, string> = {}
         for (const [local, exp] of Object.entries(cssExports ?? {})) classMap[local] = exp.name
-        // One <style data-plugin> per module file; idempotent under re-evaluation.
+        // One <style data-plugin> per module file. Refresh its text on every
+        // evaluation: an HMR rebuild changes the hashed class names, and a
+        // stale tag left by the previous build would otherwise make every
+        // className in the new module resolve to no rules.
         return [
           `const css = ${JSON.stringify(code.toString())};`,
           `const tagId = ${JSON.stringify(`${PLUGIN_ID}/${basename(fileId)}`)};`,
-          'if (typeof document !== \'undefined\' && document.querySelector(\'style[data-plugin-css=\' + JSON.stringify(tagId) + \']\') === null) {',
-          '  const tag = document.createElement(\'style\');',
-          `  tag.dataset.plugin = ${JSON.stringify(PLUGIN_ID)};`,
-          '  tag.dataset.pluginCss = tagId;',
-          '  tag.textContent = css;',
-          '  document.head.appendChild(tag);',
+          'if (typeof document !== \'undefined\') {',
+          '  let tag = document.querySelector(\'style[data-plugin-css=\' + JSON.stringify(tagId) + \']\');',
+          '  if (tag === null) {',
+          '    tag = document.createElement(\'style\');',
+          `    tag.dataset.plugin = ${JSON.stringify(PLUGIN_ID)};`,
+          '    tag.dataset.pluginCss = tagId;',
+          '    document.head.appendChild(tag);',
+          '  }',
+          '  if (tag.textContent !== css) tag.textContent = css;',
           '}',
           `export default ${JSON.stringify(classMap)};`,
         ].join('\n')

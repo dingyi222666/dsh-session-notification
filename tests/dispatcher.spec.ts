@@ -51,6 +51,7 @@ describe('NotificationDispatcher', () => {
     dispatcher.dispatch(event('completed'))
     expect(sounds).toEqual([{ sound: 'chime' }])
     expect(browser).toHaveLength(1)
+    expect(browser[0].title).toBe('任务完成')
     expect(browser[0].body).toContain('会话 a')
     // One tag per kind: a same-kind burst collapses, kinds never replace
     // each other's banner.
@@ -64,7 +65,22 @@ describe('NotificationDispatcher', () => {
     dispatcher.dispatch({ ...event('completed'), detail: '  这是最终完成文本。  ' })
     expect(summarize).not.toHaveBeenCalled()
     expect(browser).toHaveLength(1)
-    expect(browser[0].body).toBe('「会话 a」已完成\n这是最终完成文本。')
+    expect(browser[0].body).toBe('「会话 a」\n这是最终完成文本。')
+  })
+
+  it('drops a short filler reply instead of echoing it', () => {
+    const summarize = vi.fn(async () => '不应调用')
+    const { deps, browser } = makeDeps({ summarize })
+    const dispatcher = new NotificationDispatcher(deps)
+    dispatcher.dispatch({
+      ...event('completed'),
+      title: '回复10个字',
+      detail: '好的，我这就回复你。',
+    })
+    expect(summarize).not.toHaveBeenCalled()
+    expect(browser).toHaveLength(1)
+    expect(browser[0].title).toBe('任务完成')
+    expect(browser[0].body).toBe('「回复10个字」')
   })
 
   it('uses the AI summary for a long completed reply', async () => {
@@ -73,8 +89,8 @@ describe('NotificationDispatcher', () => {
     const longReply = '这是一段很长的最终回复，详细说明了登录按钮的修复过程和验证结果。'
     new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: longReply })
     await vi.waitFor(() => expect(browser).toHaveLength(1))
-    expect(summarize).toHaveBeenCalledWith(longReply, 15)
-    expect(browser[0].body).toBe('「会话 a」已完成\n修复登录按钮')
+    expect(summarize).toHaveBeenCalledWith(longReply, 15, '会话 a')
+    expect(browser[0].body).toBe('「会话 a」\n修复登录按钮')
   })
 
   it('falls back to the title-only body when the AI summary is unavailable', async () => {
@@ -82,7 +98,7 @@ describe('NotificationDispatcher', () => {
     const { deps, browser } = makeDeps({ summarize })
     new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: '这是一段很长的最终回复，需要模型总结但没有结果。' })
     await vi.waitFor(() => expect(browser).toHaveLength(1))
-    expect(browser[0].body).toBe('「会话 a」已完成')
+    expect(browser[0].body).toBe('「会话 a」')
   })
 
   it('plays the sound immediately while the AI summary is pending', async () => {
@@ -94,7 +110,7 @@ describe('NotificationDispatcher', () => {
     expect(browser).toHaveLength(0)
     resolve('完成')
     await vi.waitFor(() => expect(browser).toHaveLength(1))
-    expect(browser[0].body).toBe('「会话 a」已完成\n完成')
+    expect(browser[0].body).toBe('「会话 a」\n完成')
   })
 
   it('clips an AI summary that exceeds the configured limit', async () => {
@@ -103,7 +119,7 @@ describe('NotificationDispatcher', () => {
     settings.aiSummaryMaxChars = 10
     new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: '这是一段很长的最终回复，需要被压缩到十个字以内。' })
     await vi.waitFor(() => expect(browser).toHaveLength(1))
-    expect(browser[0].body).toBe('「会话 a」已完成\n这是一段超过十个字的')
+    expect(browser[0].body).toBe('「会话 a」\n这是一段超过十个字的')
   })
 
   it('keeps the original capped final text when AI summary is off', () => {
@@ -112,7 +128,7 @@ describe('NotificationDispatcher', () => {
     const longReply = '很长的回复'.repeat(40)
     new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: longReply })
     expect(browser).toHaveLength(1)
-    expect(browser[0].body).toBe(`「会话 a」已完成\n${longReply.slice(0, 159)}…`)
+    expect(browser[0].body).toBe(`「会话 a」\n${longReply.slice(0, 159)}…`)
   })
 
   it('falls back to the title-only body when the summarizer rejects', async () => {
@@ -122,7 +138,7 @@ describe('NotificationDispatcher', () => {
       const { deps, browser } = makeDeps({ summarize })
       new NotificationDispatcher(deps).dispatch({ ...event('completed'), detail: '这是一段很长的最终回复，需要模型总结但调用失败。' })
       await vi.waitFor(() => expect(browser).toHaveLength(1))
-      expect(browser[0].body).toBe('「会话 a」已完成')
+      expect(browser[0].body).toBe('「会话 a」')
     } finally {
       warn.mockRestore()
     }

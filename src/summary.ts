@@ -11,9 +11,9 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
 import { AI_SUMMARY_MAX_CHARS, AI_SUMMARY_MIN_CHARS } from './settings.ts'
-import { normalizeSummary, sliceChars } from './summary-text.ts'
+import { collapseWhitespace, normalizeSummary, sliceChars } from './summary-text.ts'
 import {
-  SUMMARY_HEADER, SUMMARY_HEADER_VALUE, SUMMARY_MAX_INPUT_CHARS, SUMMARY_ROUTE,
+  SUMMARY_HEADER, SUMMARY_HEADER_VALUE, SUMMARY_MAX_INPUT_CHARS, SUMMARY_MAX_TITLE_CHARS, SUMMARY_ROUTE,
 } from './summary-route.ts'
 
 /** End-to-end deadline for one summary request. */
@@ -74,14 +74,15 @@ function serviceOf<T>(ctx: Context, name: string): T | undefined {
   }
 }
 
-/** System instruction: a result/conclusion-only one-liner in the reply's language. */
+/** System instruction: an explicit, result-only one-liner in the reply's language. */
 export function summarySystemPrompt(maxChars: number): string {
   return [
-    '你是一个极简通知摘要助手。',
-    `请把用户给出的助手回复压缩为不超过 ${maxChars} 个字的一句话，使用回复的主要语言。`,
+    '你是一个极简的任务完成通知摘要助手。',
+    `根据用户给出的任务标题和最终回复，用不超过 ${maxChars} 个字的一句话说明结果，使用最终回复的主要语言。`,
+    '直接写用户需要知道的结果、结论、已完成的具体事项或下一步；保留关键对象、数字和结论，不要重复“任务完成”或任务标题。',
+    '删掉寒暄、客套、复述指令、过程描述和空泛承诺（如“好的”“收到”“我这就回复你”“请稍等”），不要照抄没有信息量的话。',
+    '只提取最终回复里真实出现的结果，不要编造未出现的结果、数字或结论。',
     '只输出摘要本身，不要引号、Markdown、前缀、编号或解释，不要以句号结尾。',
-    '优先保留任务的结果、结论或下一步；不要编造回复中没有的信息。',
-    '如果回复本身已经很短，直接保留其中最关键的短语。',
   ].join('\n')
 }
 
@@ -128,8 +129,9 @@ async function lowestReasoningEffort(
  * @param ctx - host context carrying optional `llm` and `agentDefaultModel`.
  * @param text - final assistant reply text.
  * @param maxChars - inclusive character limit for the returned summary.
+ * @param title - task title used as context for a result-oriented summary.
  */
-export async function summarizeReply(ctx: Context, text: string, maxChars: number): Promise<string | undefined> {
+export async function summarizeReply(ctx: Context, text: string, maxChars: number, title = ''): Promise<string | undefined> {
   const llm = serviceOf<SummaryLlm>(ctx, 'llm')
   const defaultModel = serviceOf<DefaultModelService>(ctx, 'agentDefaultModel')
   const selection = defaultModel?.currentSelection()
@@ -144,13 +146,17 @@ export async function summarizeReply(ctx: Context, text: string, maxChars: numbe
     const effort = await lowestReasoningEffort(llm, selection, controller.signal)
     if (controller.signal.aborted) return undefined
     const input = sliceChars(text, SUMMARY_MAX_INPUT_CHARS)
+    const taskTitle = sliceChars(collapseWhitespace(title), SUMMARY_MAX_TITLE_CHARS)
+    const promptText = taskTitle.length > 0
+      ? `任务标题：${taskTitle}\n\n最终回复：\n${input}`
+      : `最终回复：\n${input}`
     let raw = ''
     for await (const chunk of llm.stream({
       provider: selection.provider,
       model: selection.model,
       ...(effort === undefined ? {} : { reasoningEffort: effort }),
       system: summarySystemPrompt(maxChars),
-      messages: [{ role: 'user', content: [{ type: 'text', text: input }] }],
+      messages: [{ role: 'user', content: [{ type: 'text', text: promptText }] }],
       // Reasoning models spend tokens on hidden reasoning even at the lowest
       // effort; a 128-token cap left no room for the summary itself in a
       // real DeepSeek-V4.1-Flash test, so keep a generous budget.
@@ -171,7 +177,7 @@ export async function summarizeReply(ctx: Context, text: string, maxChars: numbe
 }
 
 /** Injectable summarizer for route tests. */
-export type SummaryFunction = (text: string, maxChars: number) => Promise<string | undefined>
+export type SummaryFunction = (text: string, maxChars: number, title?: string) => Promise<string | undefined>
 
 /** Route dependencies; the real handler defaults to {@link summarizeReply}. */
 export interface SummaryRouteDeps {
@@ -189,7 +195,7 @@ export function createSummaryHandler(
   ctx: Context,
   deps: SummaryRouteDeps = {},
 ): (req: IncomingMessage, res: ServerResponse) => void {
-  const summarize = deps.summarize ?? ((text: string, maxChars: number) => summarizeReply(ctx, text, maxChars))
+  const summarize = deps.summarize ?? ((text: string, maxChars: number, title?: string) => summarizeReply(ctx, text, maxChars, title ?? ''))
   const respond = (res: ServerResponse, status: number, payload?: unknown): void => {
     if (payload === undefined) { res.writeHead(status).end(); return }
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify(payload))
@@ -216,6 +222,9 @@ export function createSummaryHandler(
       }
       const record = typeof parsed === 'object' && parsed !== null ? parsed as Record<string, unknown> : {}
       const text = typeof record.text === 'string' ? record.text.trim() : ''
+      const title = typeof record.title === 'string'
+        ? sliceChars(collapseWhitespace(record.title), SUMMARY_MAX_TITLE_CHARS)
+        : ''
       const maxChars = typeof record.maxChars === 'number' ? record.maxChars : Number.NaN
       if (text.length === 0 || text.length > SUMMARY_MAX_INPUT_CHARS
         || !Number.isInteger(maxChars) || maxChars < AI_SUMMARY_MIN_CHARS || maxChars > AI_SUMMARY_MAX_CHARS) {
@@ -224,7 +233,7 @@ export function createSummaryHandler(
       }
       let summary: string | undefined
       try {
-        summary = await summarize(text, maxChars)
+        summary = await summarize(text, maxChars, title)
       } catch (error) {
         console.warn('[dsh-session-notification] AI completion summary failed', error)
       }

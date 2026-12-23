@@ -149,12 +149,12 @@ describe('NotificationsSection', () => {
     expect(callbacks.setAiSummaryMaxChars).toHaveBeenLastCalledWith(60)
   })
 
-  it('disables the AI summary length input while the summary is off', () => {
+  it('hides the AI summary length input while the summary is off', () => {
     const state = stateOf()
     state.settings.aiSummaryEnabled = false
     renderSection(state)
-    const input = screen.getByLabelText(zh['summary.length.label']) as HTMLInputElement
-    expect(input.disabled).toBe(true)
+    expect(screen.queryByLabelText(zh['summary.length.label'])).toBeNull()
+    expect(screen.getByLabelText(zh['summary.title'])).toBeTruthy()
   })
 
   it('writes the volume slider through setVolume', () => {

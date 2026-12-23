@@ -37,7 +37,7 @@ import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionSnapshot } from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 // dsh 0.2.3 moved the Session status table out of ui-session into its own
-// package/service (`uiSession.sessionStatus`), so both the type and the
+// package/service (`uiSession:sessionStatus`), so both the type and the
 // service now come from dsh-client-ui-session-status.
 import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type {
@@ -88,10 +88,10 @@ const SETTLE_MS = 250
 
 /** Required services: the slot registry, dictionaries, the session list, the
  *  alpha chat view (uiConversation), and the Session status table
- *  (`uiSession.sessionStatus`, its own service since dsh 0.2.3 and the source
+ *  (`uiSession:sessionStatus`, its own service since dsh 0.2.3 and the source
  *  of the question/approval edges). */
 export const inject = [
-  'slots', 'locale', 'sessions', 'uiConversation', 'uiSession', 'uiSession.sessionStatus', 'uiWorkspace',
+  'slots', 'locale', 'sessions', 'uiConversation', 'uiSession', 'uiSession:sessionStatus', 'uiWorkspace',
 ]
 
 /**
@@ -157,7 +157,7 @@ export function apply(ctx: ClientContext): void {
     // `visibilityState` stays visible while another app is in front and this
     // window is still on screen; focus is the signal for that case.
     hasFocus: () => typeof document === 'undefined' || document.hasFocus(),
-    summarize: (text, maxChars) => summarizeCompletion(text, maxChars),
+    summarize: (text, maxChars, title) => summarizeCompletion(text, maxChars, title),
   })
 
   /**
@@ -282,7 +282,7 @@ export function apply(ctx: ClientContext): void {
 
   // The pending-interaction map and the running bit live in the Session status
   // table (running + pendingInteraction + completionUnread per session),
-  // provided as its own `uiSession.sessionStatus` service since dsh 0.2.3:
+  // provided as its own `uiSession:sessionStatus` service since dsh 0.2.3:
   // observe its pendingInteraction values for question/approval edges.
   const pendingFactsOf = (statuses: SessionStatusSnapshot): Map<SessionId, PendingFacts> => {
     const out = new Map<SessionId, PendingFacts>()

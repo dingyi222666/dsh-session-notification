@@ -250,11 +250,6 @@
   text-align: right;
 }
 
-.numberInput:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 .numberInput:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--dsw-alias-border-l3);

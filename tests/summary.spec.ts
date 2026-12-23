@@ -8,7 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
 import { createSummaryHandler, registerSummaryRoute, summarizeReply } from '../src/summary.ts'
 import { SUMMARY_HEADER, SUMMARY_HEADER_VALUE, SUMMARY_ROUTE } from '../src/summary-route.ts'
-import { charLength, normalizeSummary, sliceChars } from '../src/summary-text.ts'
+import { charLength, isFillerReply, normalizeSummary, sliceChars } from '../src/summary-text.ts'
 
 function fakeContext(services: Record<string, unknown>): Context {
   return { get: (name: string) => services[name] } as unknown as Context
@@ -64,6 +64,27 @@ describe('summary text helpers', () => {
     expect(normalizeSummary('Summary: Fixed login.', 20)).toBe('Fixed login')
     expect(normalizeSummary('这是一段超过十个字的摘要内容。', 10)).toBe('这是一段超过十个字的')
   })
+
+  it('recognizes acknowledgement-only replies without rejecting real results', () => {
+    for (const filler of [
+      '好的，我这就回复你。',
+      '收到，马上处理。',
+      '请稍等。',
+      '嗯嗯，好的。',
+      "Sure, I'll reply to you now.",
+      'Got it.',
+    ]) {
+      expect(isFillerReply(filler), filler).toBe(true)
+    }
+    for (const result of [
+      '登录问题已修复。',
+      '好的，已修复登录按钮，测试通过。',
+      '收到，3 个文件已更新。',
+      'Fixed login.',
+    ]) {
+      expect(isFillerReply(result), result).toBe(false)
+    }
+  })
 })
 
 describe('summarizeReply', () => {
@@ -84,7 +105,7 @@ describe('summarizeReply', () => {
       llm,
       agentDefaultModel: { currentSelection: () => ({ provider: 'p', model: 'm', reasoningEffort: 'high' }) },
     })
-    const summary = await summarizeReply(ctx, '很长的回复'.repeat(50), 15)
+    const summary = await summarizeReply(ctx, '很长的回复'.repeat(50), 15, '  修复登录按钮  ')
     expect(summary).toBe('修复了登录按钮')
     expect(calls).toHaveLength(1)
     expect(calls[0].provider).toBe('p')
@@ -92,8 +113,10 @@ describe('summarizeReply', () => {
     expect(calls[0].reasoningEffort).toBe('low')
     expect(calls[0].maxTokens).toBe(512)
     expect((calls[0].system as string)).toContain('15 个字')
+    expect(calls[0].system as string).toContain('不要照抄没有信息量的话')
     const messages = calls[0].messages as Array<{ content: Array<{ text: string }> }>
-    expect(messages[0].content[0].text.length).toBeLessThanOrEqual(8000)
+    expect(messages[0].content[0].text).toContain('任务标题：修复登录按钮')
+    expect(messages[0].content[0].text).toContain('最终回复：\n很长的回复')
   })
 
   it('returns undefined when no model or default selection is available', async () => {
@@ -139,12 +162,12 @@ describe('summary route handler', () => {
     const summarize = vi.fn(async () => '摘要：修好了。')
     const handler = createSummaryHandler(fakeContext({}), { summarize })
     const { res, finished } = fakeResponse()
-    handler(request(JSON.stringify({ text: '很长的回复内容', maxChars: 15 })), res as unknown as ServerResponse)
+    handler(request(JSON.stringify({ text: '很长的回复内容', maxChars: 15, title: '  修复登录按钮  ' })), res as unknown as ServerResponse)
     await finished
     expect(res.status).toBe(200)
     expect(res.headers?.['content-type']).toContain('application/json')
     expect(JSON.parse(res.body ?? '{}')).toEqual({ summary: '修好了' })
-    expect(summarize).toHaveBeenCalledWith('很长的回复内容', 15)
+    expect(summarize).toHaveBeenCalledWith('很长的回复内容', 15, '修复登录按钮')
   })
 
   it('answers null when the summarizer is unavailable or throws', async () => {

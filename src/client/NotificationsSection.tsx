@@ -262,13 +262,14 @@ export function NotificationsSection({
             <div className={css.desc}>{t('summary.desc')}</div>
           </div>
           <div className={css.rowActions}>
-            <SummaryLengthInput
-              value={settings.aiSummaryMaxChars}
-              label={t('summary.length.label')}
-              unit={t('summary.unit')}
-              disabled={!settings.aiSummaryEnabled}
-              onChange={setAiSummaryMaxChars}
-            />
+            {settings.aiSummaryEnabled && (
+              <SummaryLengthInput
+                value={settings.aiSummaryMaxChars}
+                label={t('summary.length.label')}
+                unit={t('summary.unit')}
+                onChange={setAiSummaryMaxChars}
+              />
+            )}
             <Switch on={settings.aiSummaryEnabled} label={t('summary.title')} onChange={setAiSummaryEnabled} />
           </div>
         </li>
@@ -385,11 +386,10 @@ function TypeRow({ Icon, iconSize, title, desc, type, customUrl, t, onTypeChange
 }
 
 /** Number field for the AI summary limit; commits a clamped integer on blur or Enter. */
-function SummaryLengthInput({ value, label, unit, disabled, onChange }: {
+function SummaryLengthInput({ value, label, unit, onChange }: {
   value: number
   label: string
   unit: string
-  disabled: boolean
   onChange: (maxChars: number) => void
 }) {
   const [draft, setDraft] = useState(String(value))
@@ -411,7 +411,6 @@ function SummaryLengthInput({ value, label, unit, disabled, onChange }: {
         max={AI_SUMMARY_MAX_CHARS}
         step={1}
         value={draft}
-        disabled={disabled}
         aria-label={label}
         onChange={(event) => { setDraft(event.currentTarget.value) }}
         onBlur={commit}

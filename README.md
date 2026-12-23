@@ -15,7 +15,7 @@ A notification plugin for the dsh web GUI. When a session finishes, hits an erro
 ## Install
 
 ```sh
-# Install from npm (requires dsh >= 0.2.3)
+# Install from npm (requires dsh >= 0.4.0-alpha.1)
 dsh plugin --profile web add @dingyi222666/dsh-session-notification
 # Restart dsh web for it to take effect
 dsh web
@@ -24,15 +24,15 @@ dsh web
 Everything lives in this plugin — no harness (host) changes:
 
 - The settings section is registered through the client slot system (`settings.section`), exactly like official sections.
-- Preferences persist in the browser (localStorage) and sync across tabs; nothing requires a host settings namespace or any other host-package change. (dsh 0.1.7 derives plugin config forms from Loader entries, so the node half reserves no namespace; its one host-side job is the desktop window-raise route.)
+- Preferences persist in the browser (localStorage) and sync across tabs; nothing requires a host settings namespace or any other host-package change. (dsh 0.1.7 derives plugin config forms from Loader entries, so the node half reserves no namespace; its host-side jobs are the desktop window-raise route and the completion-summary route.)
 - The settings shell maps only its own section ids to nav icons, so the Notifications nav row shows the shell's default gear.
 
 ## The four notification kinds
 
 | Kind | When it fires | Default sound |
 | --- | --- | --- |
-| Session completed | A turn ends normally (`turn/end` completed) | chime |
-| Session failed | A turn ends on an error node, or the host reports an agent error and the run left no answer | fault |
+| Task completed | A task ends normally (`turn/end` completed) | chime |
+| Task failed | A task ends on an error node, or the host reports an agent error and the run left no answer | fault |
 | Question asked | The agent is waiting for your answer (`question/requested`) | pop |
 | Permission requested | The agent requests an authorized operation (`approval/requested`) | alert |
 
@@ -44,7 +44,7 @@ Beyond the four built-in sounds, each kind accepts **your own audio file** (mp3/
 
 ## Browser notifications & the quiet default
 
-Browser (system-level) notifications are **off by default**; turning the switch on asks for the browser's permission first (a user gesture). Once granted, a notification is shown when the event's session is not the one you are reading, or when the tab is in the background. Notifications carry the **page's own icon** (the favicon the harness serves). A completed session's notification carries a **concise AI summary** of the final reply: the host asks the current default model to compress it to the configured limit (default **15 characters**, 5–60), and replies already within the limit are shown directly without a model call. Turn **AI summary for completed notifications** off to keep the original behavior (the final reply text, capped at 160 characters). When the summary cannot be produced, the completion notification still fires with just the session title. **Clicking a notification** focuses the page and opens that session (Web and desktop alike). The Test notification button in the section sends one immediately to verify the channel once permission is granted.
+Browser (system-level) notifications are **off by default**; turning the switch on asks for the browser's permission first (a user gesture). Once granted, a notification is shown when the event's session is not the one you are reading, or when the tab is in the background. Notifications carry the **page's own icon** (the favicon the harness serves). **Completion notices are headed "Task completed", with the task name and a result-oriented summary line.** When the reply exceeds the limit, the host asks the current default model to combine the task title and final reply into one explicit line (default **15 characters**, 5–60): results, conclusions, and completed actions come first; greetings, process narration, and empty promises such as "OK, I'll reply now" are dropped. A short reply with a real result is shown directly without a model call; a reply that contains only acknowledgement or empty promises is omitted, leaving just the task name. Turn **Shorten completed notifications** off to keep the original behavior (the final reply text, capped at 160 characters); the character-limit input appears only while the switch is on. When the summary cannot be produced, the completion notification still fires with just the task name. Failure notices are headed "Task failed". **Clicking a notification** focuses the page and opens that session (Web and desktop alike). The Test notification button in the section sends one immediately to verify the channel once permission is granted.
 
 The session you are reading stays **quiet by default** — its own events don't interrupt you while you are actually watching it. The **Current session alerts** picker widens that:
 
@@ -69,7 +69,7 @@ The plugin registers a **Notifications** section in the settings panel (Settings
 - **Browser notifications** master switch (+ permission state and an enable button),
 - **Current session alerts** picker (Hidden or minimized only / When switched away / Always),
 - **Notify for** picker (All sessions / Main only / Main, after subagents),
-- **AI summary for completed notifications** switch and character limit (default 15; 5–60),
+- **Shorten completed notifications** switch; when on, a character-limit input (default 15; 5–60) appears beside it,
 - **Sound** master switch,
 - **Volume** slider (0–100%),
 - one row per notification kind: enable switch, custom-audio upload, sound picker (the official dropdown menu), and a Preview button,
@@ -84,7 +84,7 @@ The browser half watches the sessions list snapshot and each session's conversat
 - A session's `running` edge true→false ends a run; the run is classified **failed** when a new `turn-error` node or a host `agent-error` appeared during it, otherwise **completed** (a failure that a retry recovered reads as completed).
 - A completion raises nothing while the host still has work that will start another turn by itself (a queued follow-up, or a goal round the driver still owes): that idle edge is a pause, and the continuation's own end notifies. A completed or failed notice is titled by the run's latest user message, falling back to the session title.
 - A pending-interaction edge (`question` / `approval`) raises the question / permission kinds, with the question text or the tool name+reason in the notification body.
-- With the AI summary on and a reply longer than the limit, the host asks the current default model through `ctx.llm.stream` (lowest reasoning effort, a small output-token cap, an 8-second deadline) and the page shows the result. A short reply, a disabled summary, or a failed/timed-out summary never blocks the notification.
+- With the AI summary on and a reply longer than the limit, the host hands the task title and final reply to the current default model through `ctx.llm.stream` for a result-oriented one-liner (lowest reasoning effort, a small output-token cap, an 8-second deadline), and the page shows the result. Replies consisting only of greetings, acknowledgements, or empty promises such as "I'll reply now" are dropped without a model call; a substantive short reply is shown directly, and a disabled summary or a failed/timed-out summary never blocks the notification.
 - Sessions already idle (or already pending) when the plugin loads raise nothing.
 
 ## Development
@@ -92,7 +92,7 @@ The browser half watches the sessions list snapshot and each session's conversat
 - `yarn run build` — builds the browser bundle (`lib/client.js`) and the Node half (`lib/index.js`).
 - `src/client/notification-service.ts` — the engine (classification) and dispatcher (gating); `src/client/settings-store.ts` — the settings section bridge; `src/client/NotificationsSection.tsx` — the section UI; `src/client/sounds.ts` + `src/client/custom-audio.ts` — the built-in and custom sounds; `src/client/completion-summary.ts` — the page-side summary request; `src/summary.ts` — the host-half default-model summary route.
 - `yarn test` — behavior tests; `yarn run typecheck` — type gate.
-- dsh 0.2.3 → 0.3.0: the `@deepseek-ai/dsh-*` types install from npm as devDependencies (`0.3.0-rc.1`, with `@deepseek-ai/cordis` ~4.2.0 and `@deepseek-ai/schemastery` ~3.20.0 matching the dsh peers); no checkout path mappings. 0.2.3 split the Session status table into its own service `uiSession.sessionStatus`, provided by `@deepseek-ai/dsh-client-ui-session-status`, so this plugin's `inject` names it explicitly — Cordis waits for an injected service to appear, so the client half no longer activates on pre-0.2.3 dsh, which is why the minimum moved up. `engines.dsh` is the explicit range `>=0.2.3-alpha.1 <0.4.0-0`: a caret written with a prerelease floor expands to `<0.3.0-0`, which rejects every 0.3.0 prerelease and blocks the install on them.
+- dsh 0.4.0-alpha.1: the `@deepseek-ai/dsh-*` type packages are pinned to `0.4.0-alpha.1`, with `@deepseek-ai/cordis` ~4.2.2-alpha.3 and `@deepseek-ai/schemastery` ~3.20.2-alpha.3 matching the dsh peers; no checkout path mappings. `@deepseek-ai/dsh-client-store` is no longer published at 0.4.0-alpha.1 — the Web app still provides it as a browser seed module — so its last published types (`0.3.0-rc.5`) remain a devDependency while tsdown keeps it external. The Session status service key in `inject` uses the 0.4 spelling `uiSession:sessionStatus`. `engines.dsh` is `>=0.4.0-alpha.1 <0.5.0-0`.
 - Node-half changes need a `dsh web` restart; browser-bundle changes need a rebuild (`yarn run build`) — a `--dev` server hot-reloads them.
 
 ## Known limitations
@@ -104,6 +104,7 @@ The browser half watches the sessions list snapshot and each session's conversat
 - Goal *activation* is process-local and never on the wire: a goal left `active` but disarmed (for example after a restart) reads as a continuation, so its idle edge stays unannounced until the goal changes or is resumed.
 - Background-job rosters are loaded only for the session you are viewing, so a job that finishes and wakes an idle session is invisible to the client at that idle edge; such a wake can still produce an early completion notice.
 - The AI completion summary uses the current **default model** and costs one extra model request per completed run whose final reply exceeds the limit. It needs a configured default model; if none is available, times out (8 s), or fails, the notification shows only the session title.
+- The AI completion summary follows `agentDefaultModel`; it is not wired to dsh 0.4's separate `auxiliary-model` preferences yet.
 
 ## Model Experience
 

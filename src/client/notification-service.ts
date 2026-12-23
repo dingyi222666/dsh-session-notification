@@ -25,7 +25,7 @@ import type {
 } from '@deepseek-ai/dsh-client-ui-conversation/client'
 import { NOTIFICATION_TAG_PREFIX } from './browser-notify.ts'
 import type { NotificationMode, NotificationSettings, NotificationType, SoundId } from '../settings.ts'
-import { charLength, collapseWhitespace, normalizeSummary } from '../summary-text.ts'
+import { charLength, collapseWhitespace, isFillerReply, normalizeSummary } from '../summary-text.ts'
 
 /** Minimal structural view of the alpha chat target snapshot (ui-chat ChatSnapshot). */
 interface ChatViewNode {
@@ -451,7 +451,7 @@ export interface NotificationDispatcherDeps {
    * resolves to undefined, an enabled AI summary falls back to the
    * title-only notification instead of blocking or echoing the full reply.
    */
-  summarize?: (text: string, maxChars: number) => Promise<string | undefined>
+  summarize?: (text: string, maxChars: number, title?: string) => Promise<string | undefined>
 }
 
 /**
@@ -508,10 +508,13 @@ export class NotificationDispatcher {
       this.deps.showBrowser(title, detail.length > 0 ? `${base}\n${detail}` : base, tag, event.sessionId)
       return
     }
-    // AI summary on: a short reply is already concise and needs no model call.
+    // AI summary on: a bare acknowledgement or "I'll reply later" promise has
+    // no result to show, so keep the notification to the task title instead of
+    // echoing filler. A substantive short reply is already concise and needs
+    // no model call either.
     const compact = collapseWhitespace(event.detail)
     const maxChars = settings.aiSummaryMaxChars
-    if (compact.length === 0) {
+    if (compact.length === 0 || isFillerReply(compact)) {
       this.deps.showBrowser(title, base, tag, event.sessionId)
       return
     }
@@ -526,7 +529,7 @@ export class NotificationDispatcher {
     }
     // The sound already played above; the notification waits briefly for the
     // summary, then always shows (title-only when the model is unavailable).
-    void summarize(event.detail, maxChars).then((summary) => {
+    void summarize(event.detail, maxChars, event.title).then((summary) => {
       const normalized = summary === undefined ? '' : normalizeSummary(summary, maxChars)
       this.deps.showBrowser(title, normalized.length > 0 ? `${base}\n${normalized}` : base, tag, event.sessionId)
     }, (error: unknown) => {

@@ -12,3 +12,6 @@ export const SUMMARY_HEADER_VALUE = 'summarize'
 
 /** Upper bound on the reply text sent for summarization, in characters. */
 export const SUMMARY_MAX_INPUT_CHARS = 8000
+
+/** Upper bound on the task title sent as summary context, in characters. */
+export const SUMMARY_MAX_TITLE_CHARS = 120
