@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
-import { RAISE_ROUTE } from '../src/raise-route.ts'
+import { RAISE_ROUTE } from '../src/routes.ts'
 import { RAISE_DEBOUNCE_MS, createRaiseHandler, registerDesktopRaise } from '../src/desktop-raise.ts'
 
 /** Desktop Host environment: the app executable, in Electron Node mode. */

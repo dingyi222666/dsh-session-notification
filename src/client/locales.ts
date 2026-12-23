@@ -1,9 +1,3 @@
-/**
- * Notification plugin copy. Chinese is the source of truth; English mirrors
- * it key-for-key (the locale gate refuses an asymmetric pair).
- */
-
-/** Simplified Chinese dictionary (the key-set source of truth). */
 export const zh = {
   'nav': '通知',
   'section.title': '通知',
@@ -20,6 +14,10 @@ export const zh = {
   'mode.all': '全部会话',
   'mode.main': '只主会话',
   'mode.wait': '主会话 + 等子会话',
+  'aiSummary.title': 'AI 总结完成通知',
+  'aiSummary.desc': '用辅助模型把完成通知总结为结果导向的一句话；模型可在插件设置中配置。',
+  'aiSummary.maxChars.label': '摘要字数上限',
+  'aiSummary.maxChars.unit': '字',
   'sound.title': '提示音',
   'sound.desc': '有通知时播放声音。',
   'volume.title': '音量',
@@ -48,20 +46,16 @@ export const zh = {
   'test.notification.title': '通知测试',
   'test.notification.body': '浏览器通知通道工作正常。',
   'custom.replace': '更换',
-  'notify.completed.title': '会话完成',
-  'notify.completed.body': '「{title}」已完成',
-  'notify.failed.title': '会话失败',
-  'notify.failed.body': '「{title}」运行失败：{detail}',
+  'notify.completed.title': '任务完成',
+  'notify.failed.title': '任务失败',
   'notify.question.title': '等待回答',
-  'notify.question.body': '「{title}」向你提问：{detail}',
   'notify.permission.title': '权限请求',
-  'notify.permission.body': '「{title}」请求权限：{detail}',
+  'notify.body': '「{title}」',
+  'notify.body.withDetail': '「{title}」：{detail}',
 } satisfies Record<string, string>
 
-/** The notifications namespace key union. */
 export type NotificationsKey = keyof typeof zh
 
-/** English dictionary, checked complete against the zh key set. */
 export const en = {
   'nav': 'Notifications',
   'section.title': 'Notifications',
@@ -78,6 +72,10 @@ export const en = {
   'mode.all': 'All sessions',
   'mode.main': 'Main only',
   'mode.wait': 'Main, after subagents',
+  'aiSummary.title': 'AI completion summary',
+  'aiSummary.desc': 'Use the auxiliary model to summarize completed tasks into one outcome line; configure the model in plugin settings.',
+  'aiSummary.maxChars.label': 'Summary length limit',
+  'aiSummary.maxChars.unit': 'words',
   'sound.title': 'Sound',
   'sound.desc': 'Play a sound when a notification fires.',
   'volume.title': 'Volume',
@@ -106,12 +104,10 @@ export const en = {
   'test.notification.title': 'Notification test',
   'test.notification.body': 'The browser notification channel works.',
   'custom.replace': 'Replace',
-  'notify.completed.title': 'Session completed',
-  'notify.completed.body': '“{title}” has completed',
-  'notify.failed.title': 'Session failed',
-  'notify.failed.body': '“{title}” failed: {detail}',
+  'notify.completed.title': 'Task completed',
+  'notify.failed.title': 'Task failed',
   'notify.question.title': 'Answer needed',
-  'notify.question.body': '“{title}” asks you: {detail}',
   'notify.permission.title': 'Permission requested',
-  'notify.permission.body': '“{title}” requests permission: {detail}',
+  'notify.body': '“{title}”',
+  'notify.body.withDetail': '“{title}”: {detail}',
 } satisfies Record<NotificationsKey, string>

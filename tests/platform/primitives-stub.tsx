@@ -1,12 +1,5 @@
-/**
- * Test-time stand-in for `@deepseek-ai/dsh-client-ui-primitives` (not
- * installed in this repo; the web profile seeds it at runtime). The Menu
- * stub renders the anchor and, when open, the item list so component specs
- * can drive the sound picker.
- */
-import type { ReactNode } from 'react'
+import { forwardRef, type InputHTMLAttributes, type ReactNode } from 'react'
 
-/** Anchored dropdown menu stub. */
 export function Menu({ open, anchor, items, selectedId, onSelect }: {
   open: boolean
   anchor: ReactNode
@@ -36,8 +29,6 @@ export function Menu({ open, anchor, items, selectedId, onSelect }: {
   )
 }
 
-/** Button stub: a plain native button (the official primitive is a token-
- *  styled capsule; variant/size are visual only and irrelevant here). */
 export function Button({ variant, size, className, children, ...rest }: {
   variant?: string
   size?: string
@@ -51,9 +42,39 @@ export function Button({ variant, size, className, children, ...rest }: {
   )
 }
 
-/** Icon stubs: the section only needs their presence (0.1.7 Regular weights). */
+export function Switch({ checked, onChange, label, disabled, title, className }: {
+  checked: boolean
+  onChange: (next: boolean) => void
+  label: string
+  disabled?: boolean
+  title?: string
+  className?: string
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      title={title}
+      className={className}
+      onClick={() => { onChange(!checked) }}
+    />
+  )
+}
+
+export const Input = forwardRef<HTMLInputElement, {
+  icon?: ReactNode
+  className?: string
+} & InputHTMLAttributes<HTMLInputElement>>(function Input({ icon: _icon, ...rest }, ref) {
+  return <input ref={ref} {...rest} />
+})
+
 export const IconAgentPresetOutlineRegular = (_props: { size?: number; className?: string }) => null
 export const IconChevronDownOutlineRegular = (_props: { size?: number; className?: string }) => null
 export const IconCheckOutlineRegular = (_props: { size?: number; className?: string }) => null
 export const IconQuestionOutlineRegular = (_props: { size?: number; className?: string }) => null
+export const IconSpeakerOutlineMedium = (_props: { size?: number; className?: string }) => null
+export const IconSpeakerOutlineRegular = (_props: { size?: number; className?: string }) => null
 export const IconWarningOutlineRegular = (_props: { size?: number; className?: string }) => null

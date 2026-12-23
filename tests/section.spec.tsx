@@ -1,14 +1,9 @@
 // @vitest-environment jsdom
-/**
- * Notifications settings section: rendering, switches, sound picker, volume,
- * and the permission flow. ui-primitives resolves to the local stub through
- * the vitest alias (the plugin repo has no harness packages installed).
- */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { NotificationsSection, type NotificationsSectionProps } from '../src/client/NotificationsSection.tsx'
 import { zh } from '../src/client/locales.ts'
-import { DEFAULT_NOTIFICATION_SETTINGS } from '../src/settings.ts'
+import { DEFAULT_NOTIFICATION_SETTINGS, MAX_AI_SUMMARY_MAX_CHARS, MIN_AI_SUMMARY_MAX_CHARS } from '../src/settings.ts'
 import type { NotificationsState } from '../src/client/settings-store.ts'
 
 afterEach(() => { cleanup() })
@@ -31,10 +26,7 @@ function renderSection(state: NotificationsState, callbacks: Partial<Notificatio
     t: t as unknown as NotificationsSectionProps['t'],
     useStore: (() => state) as unknown as NotificationsSectionProps['useStore'],
     setBrowserEnabled: vi.fn(async () => {}),
-    setCurrentNotificationMode: vi.fn(),
-    setNotificationMode: vi.fn(),
-    setSoundEnabled: vi.fn(),
-    setVolume: vi.fn(),
+    updateSettings: vi.fn(),
     setType: vi.fn(),
     testSound: vi.fn(),
     requestPermission: vi.fn(async () => {}),
@@ -46,10 +38,7 @@ function renderSection(state: NotificationsState, callbacks: Partial<Notificatio
   render(<NotificationsSection {...props} />)
   return props as unknown as {
     setBrowserEnabled: ReturnType<typeof vi.fn>
-    setCurrentNotificationMode: ReturnType<typeof vi.fn>
-    setNotificationMode: ReturnType<typeof vi.fn>
-    setSoundEnabled: ReturnType<typeof vi.fn>
-    setVolume: ReturnType<typeof vi.fn>
+    updateSettings: ReturnType<typeof vi.fn>
     setType: ReturnType<typeof vi.fn>
     testSound: ReturnType<typeof vi.fn>
     requestPermission: ReturnType<typeof vi.fn>
@@ -69,28 +58,56 @@ describe('NotificationsSection', () => {
     expect(screen.getByText(zh['type.permission.title'])).toBeTruthy()
   })
 
-  it('renders six switches: browser, sound, and one per kind', () => {
+  it('renders seven switches: browser, AI summary, sound, and one per kind', () => {
     renderSection(stateOf())
-    expect(screen.getAllByRole('switch')).toHaveLength(6)
+    expect(screen.getAllByRole('switch')).toHaveLength(7)
   })
 
   it('picks a current-session alert mode from the official menu', () => {
     const callbacks = renderSection(stateOf())
     fireEvent.click(screen.getByLabelText(zh['current.title']))
     fireEvent.click(screen.getByTestId('menu-item-unfocused'))
-    expect(callbacks.setCurrentNotificationMode).toHaveBeenCalledWith('unfocused')
+    expect(callbacks.updateSettings).toHaveBeenCalledWith({ currentNotificationMode: 'unfocused' })
   })
 
   it('picks a notification mode from the official menu', () => {
     const callbacks = renderSection(stateOf())
     fireEvent.click(screen.getByLabelText(zh['mode.title']))
     fireEvent.click(screen.getByTestId('menu-item-all'))
-    expect(callbacks.setNotificationMode).toHaveBeenCalledWith('all')
+    expect(callbacks.updateSettings).toHaveBeenCalledWith({ notificationMode: 'all' })
+  })
+
+  it('toggles AI completion summary and shows/commits its length limit', () => {
+    const callbacks = renderSection(stateOf())
+    const toggle = screen.getByRole('switch', { name: zh['aiSummary.title'] })
+    fireEvent.click(toggle)
+    expect(callbacks.updateSettings).toHaveBeenCalledWith({ aiSummaryEnabled: false })
+
+    const input = screen.getByLabelText(zh['aiSummary.maxChars.label']) as HTMLInputElement
+    expect(input.value).toBe(String(DEFAULT_NOTIFICATION_SETTINGS.aiSummaryMaxChars))
+
+    fireEvent.change(input, { target: { value: '24' } })
+    fireEvent.blur(input)
+    expect(callbacks.updateSettings).toHaveBeenCalledWith({ aiSummaryMaxChars: 24 })
+
+    fireEvent.change(input, { target: { value: '999' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(callbacks.updateSettings).toHaveBeenCalledWith({ aiSummaryMaxChars: MAX_AI_SUMMARY_MAX_CHARS })
+
+    fireEvent.change(input, { target: { value: '1' } })
+    fireEvent.blur(input)
+    expect(callbacks.updateSettings).toHaveBeenCalledWith({ aiSummaryMaxChars: MIN_AI_SUMMARY_MAX_CHARS })
+  })
+
+  it('hides the AI summary length input when AI summary is disabled', () => {
+    const state = stateOf()
+    state.settings.aiSummaryEnabled = false
+    renderSection(state)
+    expect(screen.queryByLabelText(zh['aiSummary.maxChars.label'])).toBeNull()
   })
 
   it('renders the sound pickers with the current sound label', () => {
     renderSection(stateOf())
-    // Four pickers plus the sound master switch share the "提示音" label.
     expect(screen.getAllByLabelText(zh['sound.title'])).toHaveLength(5)
     expect(screen.getAllByText(zh['sound.chime'])).toHaveLength(1)
     expect(screen.getAllByText(zh['sound.alert'])).toHaveLength(1)
@@ -99,7 +116,6 @@ describe('NotificationsSection', () => {
   it('picks a sound from the menu and writes it through setType', () => {
     const callbacks = renderSection(stateOf())
     const pickers = screen.getAllByLabelText(zh['sound.title'])
-    // pickers[0] is the master sound switch; pickers[2] is the failed row.
     fireEvent.click(pickers[2])
     expect(screen.getByTestId('menu-items')).toBeTruthy()
     fireEvent.click(screen.getByTestId('menu-item-fault'))
@@ -108,8 +124,7 @@ describe('NotificationsSection', () => {
 
   it('toggles a kind enable switch through setType', () => {
     const callbacks = renderSection(stateOf())
-    const switches = screen.getAllByRole('switch')
-    fireEvent.click(switches[3]) // failed row switch (0 browser, 1 sound, 2 completed, 3 failed)
+    fireEvent.click(screen.getByRole('switch', { name: zh['type.failed.title'] }))
     expect(callbacks.setType).toHaveBeenCalledWith('failed', { enabled: false })
   })
 
@@ -126,7 +141,7 @@ describe('NotificationsSection', () => {
     expect(screen.queryAllByText(zh['test.play'])).toHaveLength(3)
   })
 
-  it('writes the volume slider through setVolume', () => {
+  it('writes the volume slider through updateSettings', () => {
     const state = stateOf()
     state.settings.volume = 0.6
     const callbacks = renderSection(state)
@@ -134,17 +149,17 @@ describe('NotificationsSection', () => {
     expect(slider.getAttribute('aria-valuenow')).toBe('60')
     expect(slider.getAttribute('aria-valuemax')).toBe('100')
     fireEvent.keyDown(slider, { key: 'ArrowRight' })
-    expect(callbacks.setVolume).toHaveBeenCalledWith(0.65)
+    expect(callbacks.updateSettings).toHaveBeenCalledWith({ volume: 0.65 })
     fireEvent.keyDown(slider, { key: 'End' })
-    expect(callbacks.setVolume).toHaveBeenCalledWith(1)
+    expect(callbacks.updateSettings).toHaveBeenCalledWith({ volume: 1 })
     fireEvent.keyDown(slider, { key: 'Home' })
-    expect(callbacks.setVolume).toHaveBeenCalledWith(0)
+    expect(callbacks.updateSettings).toHaveBeenCalledWith({ volume: 0 })
   })
 
   it('offers the 自定义 option in every sound picker', () => {
     renderSection(stateOf())
     const pickers = screen.getAllByLabelText(zh['sound.title'])
-    fireEvent.click(pickers[2]) // failed row picker
+    fireEvent.click(pickers[2])
     expect(screen.getByTestId('menu-item-custom')).toBeTruthy()
     expect(screen.getByTestId('menu-item-none')).toBeTruthy()
   })
@@ -152,7 +167,7 @@ describe('NotificationsSection', () => {
   it('selecting 自定义 with no file opens the file picker instead of persisting', () => {
     const callbacks = renderSection(stateOf())
     const pickers = screen.getAllByLabelText(zh['sound.title'])
-    fireEvent.click(pickers[2]) // failed row picker
+    fireEvent.click(pickers[2])
     fireEvent.click(screen.getByTestId('menu-item-custom'))
     expect(callbacks.setType).not.toHaveBeenCalled()
     expect(screen.getAllByLabelText(zh['sound.custom'])).toHaveLength(4)
@@ -178,7 +193,6 @@ describe('NotificationsSection', () => {
     state.settings.types.failed = { enabled: true, sound: 'custom' }
     state.customSounds.failed = 'data:audio/wav;base64,BBB'
     const callbacks = renderSection(state)
-    // Row order: completed, failed, question, permission — the failed row's preview.
     fireEvent.click(screen.getAllByText(zh['test.play'])[1])
     expect(callbacks.testSound).toHaveBeenCalledWith('custom', 'data:audio/wav;base64,BBB')
   })
@@ -247,8 +261,7 @@ describe('NotificationsSection', () => {
 
   it('requests permission when the browser switch is turned on without permission', () => {
     const callbacks = renderSection(stateOf())
-    const switches = screen.getAllByRole('switch')
-    fireEvent.click(switches[0])
+    fireEvent.click(screen.getByRole('switch', { name: zh['browser.title'] }))
     expect(callbacks.setBrowserEnabled).toHaveBeenCalledWith(true)
   })
 })

@@ -1,9 +1,5 @@
-/**
- * Notification dispatcher gating: per-kind enable, sound, and browser
- * visibility rules.
- */
-import { describe, expect, it } from 'vitest'
-import type { SessionId } from '@deepseek-ai/dsh-client-connection/client'
+import { describe, expect, it, vi } from 'vitest'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import {
   NotificationDispatcher, type NotificationDispatcherDeps, type NotificationEvent,
 } from '../src/client/notification-service.ts'
@@ -24,8 +20,6 @@ function makeDeps(overrides: Partial<NotificationDispatcherDeps> = {}): {
   const sounds: Array<{ sound: SoundId; customUrl?: string }> = []
   const browser: Array<{ title: string; body: string; tag: string; sessionId: SessionId }> = []
   const settings: NotificationSettings = structuredClone(DEFAULT_NOTIFICATION_SETTINGS)
-  // The shipped default keeps browser notifications off; these tests focus on
-  // the browser path, so enable it unless a test flips it off explicitly.
   settings.browserEnabled = true
   return {
     deps: {
@@ -51,18 +45,79 @@ describe('NotificationDispatcher', () => {
     dispatcher.dispatch(event('completed'))
     expect(sounds).toEqual([{ sound: 'chime' }])
     expect(browser).toHaveLength(1)
-    expect(browser[0].body).toContain('会话 a')
-    // One tag per kind: a same-kind burst collapses, kinds never replace
-    // each other's banner.
+    expect(browser[0].title).toBe(zh['notify.completed.title'])
+    expect(browser[0].body).toBe('「会话 a」')
     expect(browser[0].tag).toBe('dsh-session-notification:completed')
   })
 
-  it('appends the final completion text to a completed notification body', () => {
+  it('includes the completion detail inline when no summarizer is wired', () => {
     const { deps, browser } = makeDeps()
     const dispatcher = new NotificationDispatcher(deps)
     dispatcher.dispatch({ ...event('completed'), detail: '这是最终完成文本。' })
     expect(browser).toHaveLength(1)
-    expect(browser[0].body).toBe('「会话 a」已完成\n这是最终完成文本。')
+    expect(browser[0].body).toBe('「会话 a」：这是最终完成文本。')
+  })
+
+  it('summarizes completed browser notifications asynchronously while playing sound immediately', async () => {
+    let resolveSummary: ((value: string | null) => void) | undefined
+    const summarize = vi.fn(() => new Promise<string | null>((resolve) => { resolveSummary = resolve }))
+    const { deps, sounds, browser, settings } = makeDeps({
+      summarize,
+      locale: () => 'zh',
+    })
+    settings.aiSummaryMaxChars = 20
+
+    const pending = new NotificationDispatcher(deps).dispatch({
+      ...event('completed'),
+      detail: '重构了摘要模块并补齐所有单元测试。',
+    })
+
+    expect(sounds).toEqual([{ sound: 'chime' }])
+    expect(browser).toHaveLength(0)
+    expect(summarize).toHaveBeenCalledWith({
+      title: '会话 a',
+      detail: '重构了摘要模块并补齐所有单元测试。',
+      maxChars: 20,
+      locale: 'zh',
+    })
+
+    resolveSummary?.('已重构摘要模块并补齐测试')
+    await pending
+
+    expect(browser).toHaveLength(1)
+    expect(browser[0].body).toBe('「会话 a」：已重构摘要模块并补齐测试')
+  })
+
+  it('falls back to truncated raw detail when the summarizer returns null or throws', async () => {
+    const { deps: depsNull, browser: browserNull } = makeDeps({
+      summarize: async () => null,
+    })
+    await new NotificationDispatcher(depsNull).dispatch({ ...event('completed'), detail: '原始回复' })
+    expect(browserNull[0].body).toBe('「会话 a」：原始回复')
+
+    const { deps: depsErr, browser: browserErr } = makeDeps({
+      summarize: async () => { throw new Error('network down') },
+    })
+    await new NotificationDispatcher(depsErr).dispatch({ ...event('completed'), detail: '原始回复' })
+    expect(browserErr[0].body).toBe('「会话 a」：原始回复')
+  })
+
+  it('skips AI summary when disabled, non-completed, empty detail, or browser notifications are off', () => {
+    const summarize = vi.fn(async () => '摘要')
+    const { deps, browser, settings } = makeDeps({ summarize })
+    const dispatcher = new NotificationDispatcher(deps)
+
+    settings.aiSummaryEnabled = false
+    dispatcher.dispatch({ ...event('completed'), detail: '详细内容' })
+    expect(summarize).not.toHaveBeenCalled()
+    expect(browser).toHaveLength(1)
+
+    settings.aiSummaryEnabled = true
+    dispatcher.dispatch({ ...event('failed'), detail: 'boom' })
+    dispatcher.dispatch({ ...event('completed'), detail: '   ' })
+    settings.browserEnabled = false
+    dispatcher.dispatch({ ...event('completed'), detail: '详细内容' })
+    expect(summarize).not.toHaveBeenCalled()
   })
 
   it('skips everything when the kind is disabled', () => {
@@ -92,9 +147,6 @@ describe('NotificationDispatcher', () => {
     expect(browser).toEqual([])
   })
 
-  // The current session alerts only while the user is away from it: a
-  // backgrounded window counts for every mode, another application in front
-  // only for 'unfocused', and 'always' never stays quiet.
   it.each([
     ['hidden', true, false, false],
     ['hidden', true, true, true],
@@ -182,10 +234,9 @@ describe('NotificationDispatcher', () => {
 
   it('interpolates the title and detail into the body', () => {
     const { deps, browser } = makeDeps({
-      t: (key: string) => key === 'notify.failed.body' ? '“{title}” failed: {detail}' : key,
+      t: (key: string) => key === 'notify.body.withDetail' ? '“{title}”: {detail}' : key,
     })
     new NotificationDispatcher(deps).dispatch({ ...event('failed'), detail: 'boom' })
-    expect(browser[0].body).toContain('会话 a')
-    expect(browser[0].body).toContain('boom')
+    expect(browser[0].body).toBe('“会话 a”: boom')
   })
 })

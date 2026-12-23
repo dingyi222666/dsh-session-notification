@@ -3,7 +3,14 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  CURRENT_NOTIFICATION_MODES, DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_SOUND, resolveNotificationSettings,
+  CURRENT_NOTIFICATION_MODES,
+  DEFAULT_AI_SUMMARY_MAX_CHARS,
+  DEFAULT_NOTIFICATION_SETTINGS,
+  DEFAULT_SOUND,
+  MAX_AI_SUMMARY_MAX_CHARS,
+  MIN_AI_SUMMARY_MAX_CHARS,
+  normalizeAiSummaryMaxChars,
+  resolveNotificationSettings,
   type CurrentNotificationMode,
 } from '../src/settings.ts'
 
@@ -91,5 +98,18 @@ describe('resolveNotificationSettings', () => {
 
   it('ignores array-shaped sections', () => {
     expect(resolveNotificationSettings([1, 2, 3])).toEqual(DEFAULT_NOTIFICATION_SETTINGS)
+  })
+
+  it('defaults AI summary on with the default length limit and normalizes bounds', () => {
+    const resolved = resolveNotificationSettings(undefined)
+    expect(resolved.aiSummaryEnabled).toBe(true)
+    expect(resolved.aiSummaryMaxChars).toBe(DEFAULT_AI_SUMMARY_MAX_CHARS)
+
+    expect(resolveNotificationSettings({ aiSummaryEnabled: false }).aiSummaryEnabled).toBe(false)
+    expect(resolveNotificationSettings({ aiSummaryEnabled: 'nope' }).aiSummaryEnabled).toBe(true)
+    expect(normalizeAiSummaryMaxChars(1)).toBe(MIN_AI_SUMMARY_MAX_CHARS)
+    expect(normalizeAiSummaryMaxChars(999)).toBe(MAX_AI_SUMMARY_MAX_CHARS)
+    expect(normalizeAiSummaryMaxChars(22.6)).toBe(23)
+    expect(normalizeAiSummaryMaxChars('bad')).toBe(DEFAULT_AI_SUMMARY_MAX_CHARS)
   })
 })

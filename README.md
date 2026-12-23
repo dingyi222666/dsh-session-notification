@@ -1,115 +1,186 @@
+<div align="center">
+
 # dsh-session-notification
 
-[![npm version](https://img.shields.io/npm/v/@dingyi222666/dsh-session-notification.svg)](https://www.npmjs.com/package/@dingyi222666/dsh-session-notification)
+**Session-state audio & OS notifications with AI completion summaries for the dsh Web & Desktop GUI.**
 
-English | [中文](README.zh.md)
+[![npm version](https://img.shields.io/npm/v/@dingyi222666/dsh-session-notification.svg?style=flat-square)](https://www.npmjs.com/package/@dingyi222666/dsh-session-notification)
+[![dsh](https://img.shields.io/badge/dsh-0.4.x-2563eb?style=flat-square)](https://www.npmjs.com/package/@dingyi222666/dsh-session-notification)
+[![license](https://img.shields.io/badge/license-MIT-10b981?style=flat-square)](LICENSE)
 
-A notification plugin for the dsh web GUI. When a session finishes, hits an error, asks you a question, or needs your permission, you get a heads-up: a sound plays, and when you step away from the tab a system notification keeps you in the loop.
+**English** · [中文](README.zh.md)
+
+</div>
+
+---
+
+Stay in flow while agents work. Whenever a session finishes, fails, asks a question, or requests permission, `dsh-session-notification` alerts you with synthesized or custom sounds and click-to-focus system notifications—without interrupting the session you are actively watching.
+
+## Highlights
+
+- **Four distinct event alerts** — separate toggles and sounds for *Session completed*, *Session failed*, *Question asked*, and *Permission requested*.
+- **AI completion summaries** — turns long final replies into a concise one-line result for OS notifications via dsh 0.4's Auxiliary Model slot, with instant sound playback and automatic raw-text fallback.
+- **Zero-asset Web Audio + custom uploads** — four built-in synthesized sounds behind a normalized 0–100% master volume chain, plus per-kind custom audio (`mp3`/`ogg`/`wav`, up to 1 MB).
+- **Quiet by default & subagent-aware** — never interrupts the focused session unless you ask it to, and waits for spawned subagents to settle before notifying.
+- **Web & Desktop native** — works out of the box in both `dsh web` and the Electron desktop app, including click-to-open and minimized window restore.
+- **Native settings integration** — registers a first-class **Notifications** section (with its own speaker nav icon) using dsh's official slot and primitive system.
 
 ## Screenshots
 
-| The settings panel with the **Notifications** entry in the sidebar and the section content | The sound picker for each kind (the official dropdown) |
-| --- | --- |
+| Notifications settings section | Per-kind sound picker |
+| :---: | :---: |
 | ![The Notifications settings section](screenshots/01-notifications-section.png) | ![The sound picker menu](screenshots/02-sound-menu-open.png) |
 
-## Install
+## Installation
+
+> [!NOTE]
+> Requires **dsh `>= 0.4.0-alpha.1 < 0.5.0`**. For dsh 0.2.x / 0.3.x, install `0.2.12`.
+
+### Web CLI
 
 ```sh
-# Install from npm (requires dsh >= 0.2.3)
 dsh plugin --profile web add @dingyi222666/dsh-session-notification
-# Restart dsh web for it to take effect
 dsh web
 ```
 
-Everything lives in this plugin — no harness (host) changes:
+### Desktop App
 
-- The settings section is registered through the client slot system (`settings.section`), exactly like official sections.
-- Preferences persist in the browser (localStorage) and sync across tabs; nothing requires a host settings namespace or any other host-package change. (dsh 0.1.7 derives plugin config forms from Loader entries, so the node half reserves no namespace; its one host-side job is the desktop window-raise route.)
-- The settings shell maps only its own section ids to nav icons, so the Notifications nav row shows the shell's default gear.
+The desktop app manages `$DSH_HOME/profiles/desktop` exclusively. Open **Settings → Plugins** inside the app and install `@dingyi222666/dsh-session-notification` from there.
 
-## The four notification kinds
+## Notification Kinds & Sounds
 
-| Kind | When it fires | Default sound |
-| --- | --- | --- |
-| Session completed | A turn ends normally (`turn/end` completed) | chime |
-| Session failed | A turn ends on an error node, or the host reports an agent error and the run left no answer | fault |
-| Question asked | The agent is waiting for your answer (`question/requested`) | pop |
-| Permission requested | The agent requests an authorized operation (`approval/requested`) | alert |
+| Kind | Trigger | Default sound |
+| :--- | :--- | :---: |
+| **Session completed** | A turn finishes normally (`turn/end` completed) | `chime` |
+| **Session failed** | A turn ends on a `turn-error` node, or the host reports an `agent-error` with no answer | `fault` |
+| **Question asked** | The agent is waiting for your input (`question/requested`) | `pop` |
+| **Permission requested** | The agent requests approval for a tool/operation (`approval/requested`) | `alert` |
 
-Each kind can be enabled or disabled and reassigned to any of the four built-in sound effects (or muted). The four sounds are synthesized with Web Audio — no audio files are shipped — and the master volume is adjustable with the official-style slider (0–100%): a fixed loudness boost (~+6 dB) and a soft limiter normalize the synthesis first, and the volume stage scales that result last, so the slider covers the whole range instead of one pinned output level; custom audio feeds the same chain. The shared AudioContext is suspended as soon as playback is over and resumed by the next sound, so an idle notification never keeps the system audio stream (or a macOS sleep assertion) open.
+### Synthesized & Custom Audio
 
-## Custom audio
+- All four built-in sounds (`chime`, `fault`, `pop`, `alert`) are synthesized live with Web Audio—no audio files bundled.
+- A fixed loudness boost (~+6 dB) and soft limiter normalize output before the **Volume** slider (0–100%), so the full slider range scales smoothly.
+- The shared `AudioContext` suspends immediately after playback and resumes on the next alert, avoiding idle audio streams and macOS sleep assertions.
+- Pick **Custom audio** on any kind to upload your own `mp3`/`ogg`/`wav` file (up to 1 MB), stored locally in the browser with **Replace** and **Remove** controls.
 
-Beyond the four built-in sounds, each kind accepts **your own audio file** (mp3/ogg/wav, up to 1 MB): pick Custom audio on a kind's row to upload one, and it replaces the built-in for that kind — with a Replace and remove affordance, plus the Custom audio in use tag. Custom files are stored browser-locally (they are device media, not shared preferences).
+## AI Completion Summaries
 
-## Browser notifications & the quiet default
+When **Browser notifications** and **AI completion summary** are both enabled (the summary toggle is **on by default**):
 
-Browser (system-level) notifications are **off by default**; turning the switch on asks for the browser's permission first (a user gesture). Once granted, a notification is shown when the event's session is not the one you are reading, or when the tab is in the background. Notifications carry the **page's own icon** (the favicon the harness serves). A completed session's notification carries its **final reply text** (the last assistant message). **Clicking a notification** focuses the page and opens that session (Web and desktop alike). The Test notification button in the section sends one immediately to verify the channel once permission is granted.
+1. The completion sound plays immediately—never delayed by the model call.
+2. The plugin's host route (`/__session-notification/summary`) sends the task title and final reply to dsh 0.4's **Auxiliary Model** slot (`session-notification-summary`, defaulting to `auxiliary` at `lowest` effort, falling back to the agent default model).
+3. The response is stripped of markdown/quotes and bounded to your **Summary length** setting (`5–60`, default `15`—counted as 1 per CJK character and 1 per non-CJK word).
+4. If the model is unavailable, times out (8 s), or returns empty output, the notification falls back cleanly to the truncated final reply.
 
-The session you are reading stays **quiet by default** — its own events don't interrupt you while you are actually watching it. The **Current session alerts** picker widens that:
+> [!TIP]
+> You can reassign the model or reasoning effort used for **Notification summaries** anytime in dsh's Auxiliary Model settings.
 
-| The session you are reading, while you are… | Hidden or minimized (default) | When switched away | Always |
+## Quiet Defaults & Scope
+
+Browser (OS) notifications start **off by default**; flipping the switch requests browser permission on that click (already granted automatically in the Desktop app). Clicking any notification focuses the window and jumps straight to that session.
+
+### Current Session Alerts
+
+The session you are actively watching stays quiet by default. Adjust **Current session alerts** to widen when it notifies:
+
+| While viewing the active session… | Hidden or minimized *(default)* | When switched away | Always |
 | :--- | :---: | :---: | :---: |
-| watching it with DSH focused | 🔕 Quiet | 🔕 Quiet | ✅ Alert |
-| switched to another app, DSH still on screen | 🔕 Quiet | ✅ **Alert** | ✅ Alert |
-| in another tab, or the window is minimized | ✅ Alert | ✅ Alert | ✅ Alert |
+| DSH focused on screen | 🔕 Quiet | 🔕 Quiet | ✅ Alert |
+| Switched to another app (DSH still visible) | 🔕 Quiet | ✅ **Alert** | ✅ Alert |
+| Another browser tab or minimized window | ✅ Alert | ✅ Alert | ✅ Alert |
 
-**Notify for** picks the scope (default **Main, after subagents**): *All sessions* alerts for every session including subagents; *Main only* alerts for the main session as soon as it goes idle; *Main, after subagents* holds that alert until every subagent the main session spawned has finished, so a run that only paused between subagent waves never interrupts you early (failures always alert immediately).
+### Notify For (Scope)
 
-## Desktop app
+| Mode | Behavior |
+| :--- | :--- |
+| **Main, after subagents** *(default)* | Alerts for the main session only after all spawned subagents finish, preventing early interruptions between waves (failures always alert immediately). |
+| **Main only** | Alerts as soon as the main session goes idle. |
+| **All sessions** | Alerts for every session, including subagents. |
 
-The plugin runs unchanged inside the dsh desktop application — the Electron shell loads the same Web client and plugin graph. Desktop notifications are **native OS notifications**: the shell grants notification permission by default, so turning **Browser notifications** on is enough and no permission prompt appears. A notification carries the **application icon** (the page favicon is used on Web; under `dsh-app://` the page icon is skipped so the packaged app icon shows instead), is marked **silent** so the OS alert sound never doubles the plugin's own sound, and clicking one opens that session's conversation while focusing the window — closing the window only hides it. Bringing back a **minimized** window is main-process work a page cannot do itself (`window.focus()` leaves it minimized), so the click uses the shell's window-raise entry when it exposes one and otherwise asks the plugin's host half for a raise: the host re-launches the application binary, and the shell's single-instance lock turns that launch into `restore` → `show` → `focus` on the app already running. A development run is excluded (its private user-data directory would start a second app instead), and there the conversation still opens, in the background.
+## Settings Panel
 
-The desktop app owns `$DSH_HOME/profiles/desktop` and the CLI refuses to manage it, so install the plugin from the app's **Plugins** page (Settings → Plugins) instead of `dsh plugin --profile desktop`. Preferences are browser-local to that renderer, so they are separate from the Web profile's.
+Open **Settings → Notifications** to configure:
 
-## The Notifications settings section
+- **Browser notifications** — master switch, permission status / request button, and **Test notification**.
+- **AI completion summary** — toggle and **Summary length** (`5–60`) input.
+- **Current session alerts** — *Hidden or minimized* / *When switched away* / *Always*.
+- **Notify for** — *All sessions* / *Main only* / *Main, after subagents*.
+- **Sound** & **Volume** — master toggle and 0–100% slider.
+- **Per-kind rows** — enable switch, sound selector (built-in / Custom / Muted), custom upload/replace, and **Preview**.
 
-The plugin registers a **Notifications** section in the settings panel (Settings ⚙ → Notifications):
+All preferences persist locally in `localStorage` (`dsh-session-notification`) and sync across tabs in the same browser/renderer profile.
 
-- **Browser notifications** master switch (+ permission state and an enable button),
-- **Current session alerts** picker (Hidden or minimized only / When switched away / Always),
-- **Notify for** picker (All sessions / Main only / Main, after subagents),
-- **Sound** master switch,
-- **Volume** slider (0–100%),
-- one row per notification kind: enable switch, custom-audio upload, sound picker (the official dropdown menu), and a Preview button,
-- a Test notification button on the browser-notifications row (verifies the OS channel once permission is granted).
+## Architecture & Technical Details
 
-Preferences are stored **browser-locally** (localStorage) under the `dsh-session-notification` key — no host settings-namespace exposure required — so they persist across sessions and sync across tabs, and never depend on a harness change.
+<details>
+<summary><strong>How event detection works</strong></summary>
 
-## How it works
+The client watches the session status table (`uiSession:sessionStatus`) and each opened session's conversation snapshot—no polling and no extra wire subscriptions:
 
-The browser half watches the sessions list snapshot and each session's conversation snapshot — no polling, no new wire channels:
+- A `running` transition `true → false` closes a run: classified **failed** if a new `turn-error` node or host `agent-error` appeared during that run, otherwise **completed** (a failure recovered by a retry reports as completed).
+- Idle edges caused by automatic continuations (queued follow-ups or an active goal round) are suppressed until the continuation itself finishes.
+- Notification titles use the run's latest user message, falling back to the session title.
+- Pending-interaction edges (`question` / `approval`) emit the question text or tool name + reason.
+- Sessions already idle or waiting when the plugin loads emit nothing.
 
-- A session's `running` edge true→false ends a run; the run is classified **failed** when a new `turn-error` node or a host `agent-error` appeared during it, otherwise **completed** (a failure that a retry recovered reads as completed).
-- A completion raises nothing while the host still has work that will start another turn by itself (a queued follow-up, or a goal round the driver still owes): that idle edge is a pause, and the continuation's own end notifies. A completed or failed notice is titled by the run's latest user message, falling back to the session title.
-- A pending-interaction edge (`question` / `approval`) raises the question / permission kinds, with the question text or the tool name+reason in the notification body.
-- Sessions already idle (or already pending) when the plugin loads raise nothing.
+</details>
 
-## Development
+<details>
+<summary><strong>Desktop app integration & minimized window restore</strong></summary>
 
-- `yarn run build` — builds the browser bundle (`lib/client.js`) and the Node half (`lib/index.js`).
-- `src/client/notification-service.ts` — the engine (classification) and dispatcher (gating); `src/client/settings-store.ts` — the settings section bridge; `src/client/NotificationsSection.tsx` — the section UI; `src/client/sounds.ts` + `src/client/custom-audio.ts` — the built-in and custom sounds.
-- `yarn test` — behavior tests; `yarn run typecheck` — type gate.
-- dsh 0.2.3 → 0.3.0: the `@deepseek-ai/dsh-*` types install from npm as devDependencies (`0.3.0-rc.1`, with `@deepseek-ai/cordis` ~4.2.0 and `@deepseek-ai/schemastery` ~3.20.0 matching the dsh peers); no checkout path mappings. 0.2.3 split the Session status table into its own service `uiSession.sessionStatus`, provided by `@deepseek-ai/dsh-client-ui-session-status`, so this plugin's `inject` names it explicitly — Cordis waits for an injected service to appear, so the client half no longer activates on pre-0.2.3 dsh, which is why the minimum moved up. `engines.dsh` is the explicit range `>=0.2.3-alpha.1 <0.4.0-0`: a caret written with a prerelease floor expands to `<0.3.0-0`, which rejects every 0.3.0 prerelease and blocks the install on them.
-- Node-half changes need a `dsh web` restart; browser-bundle changes need a rebuild (`yarn run build`) — a `--dev` server hot-reloads them.
+In the Electron desktop app:
 
-## Known limitations
+- OS notifications are marked `silent: true` so the native system sound never doubles the plugin's Web Audio playback.
+- Under `dsh-app://`, the page favicon is omitted so macOS/Windows displays the packaged application icon.
+- Restoring a **minimized** window requires main-process cooperation (`window.focus()` leaves it minimized). On click, the plugin uses the shell's window-raise hook when present, and otherwise posts to its own host route (`/__session-notification/raise`), which re-launches the packaged binary so Electron's single-instance lock performs `restore → show → focus`. Dev runs (`DSH_DESKTOP_DEV_APP=1`) skip relaunch to avoid opening a second instance; the session still opens in the background.
 
-- Failure detection reads the conversation snapshot, which the client only maintains for sessions that have been opened; a session that runs without ever being opened notifies as completed even on failure.
-- Browser notifications require permission, and sound playback requires the page to have user activation (the browser's autoplay policy) — both are normal for browser apps and resolve as soon as the user interacts with the GUI.
-- Custom audio files live in the browser (localStorage), so they do not follow you across browsers or profiles.
-- The browser half is event-driven from the sessions list; it does not observe the raw event stream, so a run that starts and finishes between two list snapshots could in principle be missed (the host sends a status flip per edge, so this does not happen in practice).
-- Goal *activation* is process-local and never on the wire: a goal left `active` but disarmed (for example after a restart) reads as a continuation, so its idle edge stays unannounced until the goal changes or is resumed.
-- Background-job rosters are loaded only for the session you are viewing, so a job that finishes and wakes an idle session is invisible to the client at that idle edge; such a wake can still produce an early completion notice.
+</details>
+
+<details>
+<summary><strong>Known limitations</strong></summary>
+
+- **Unopened session failures**: failure classification inspects the conversation snapshot, which the client only maintains for sessions that have been opened; a background session that fails without ever being opened notifies as completed.
+- **Browser autoplay & permissions**: OS notifications require permission and Web Audio requires one user gesture per page session.
+- **Browser-local custom audio**: uploaded files live in `localStorage` and do not roam across browsers or profiles.
+- **Snapshot edge semantics**: events are derived from session-list snapshots rather than the raw event stream (the host emits a frame per status flip, so missed edges do not occur in practice).
+- **Process-local goal activation**: a goal left `active` across a restart but disarmed still looks like a pending continuation until changed or resumed.
+- **Background-job rosters**: only loaded for the active session, so a background job waking an idle unseen session may produce an early completion alert.
+
+</details>
+
+<details>
+<summary><strong>Development</strong></summary>
+
+```sh
+yarn install
+yarn run typecheck   # TypeScript type gate
+yarn test            # Vitest suite (host + client + UI)
+yarn run build       # Builds lib/index.js (ESM) and lib/client.js (CJS bundle)
+```
+
+Key files:
+
+- `src/index.ts` — Node host entry (desktop raise route + completion summary auxiliary slot/route)
+- `src/summary.ts` — Auxiliary model slot binding, LLM streaming call, normalization, and HTTP handler
+- `src/desktop-raise.ts` — Packaged Electron minimized-window raise route
+- `src/settings.ts` & `src/routes.ts` — Shared settings schema/defaults and route contracts
+- `src/client/index.ts` — Cordis client plugin (`uiSession:sessionStatus`, `settings.section`, `settings.section.icon`)
+- `src/client/notification-service.ts` — Classification engine and async-summary dispatcher
+- `src/client/NotificationsSection.tsx` — Settings UI built on official `@deepseek-ai/dsh-client-ui-primitives`
+- `src/client/sounds.ts` & `src/client/custom-audio.ts` — Web Audio synthesis and custom audio storage
+
+Host-side changes require restarting `dsh web`; client bundle changes rebuild with `yarn run build` (auto hot-reloaded under `dsh web --dev`).
+
+</details>
 
 ## Model Experience
 
-None. The plugin is a pure client-side observer over the already-logged session state; nothing here reaches a model request.
+When **AI completion summary** is enabled and a completed session triggers a browser notification with non-empty final reply text, the plugin makes one isolated auxiliary LLM call (`purpose: 'session-notification-summary'`, bound to dsh's Auxiliary Model slot with `defaultModel: 'auxiliary'`, `defaultEffort: 'lowest'`, `maxTokens: 160`). It never modifies the active session's prompts, tools, or message history. Disabling **AI completion summary** (or keeping browser notifications off) avoids all model calls.
 
-#### KV Cache effect
+### KV Cache Effect
 
-None; this package neither assembles nor sends provider requests.
+None on active agent sessions. Completion summaries run as standalone single-turn requests against the auxiliary slot and never touch or invalidate any session's conversation prefix or KV cache.
 
 ## License
 
-[MIT](LICENSE) — © 2026 dingyi222666.
+[MIT](LICENSE) © 2026 [dingyi222666](https://github.com/dingyi222666)

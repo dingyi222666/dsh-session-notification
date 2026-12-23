@@ -2,7 +2,7 @@
  * Browser `Notification` API wrapper. Every call is guarded so non-browser
  * or permission-less environments degrade to a no-op instead of throwing.
  */
-import { RAISE_ROUTE } from '../raise-route.ts'
+import { RAISE_ROUTE } from '../routes.ts'
 
 /** Notification permission state, with `unsupported` for non-browser runs. */
 export type BrowserPermission = 'granted' | 'denied' | 'default' | 'unsupported'

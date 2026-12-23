@@ -21,7 +21,6 @@
  * removes plugin-owned tags on unload).
  */
 import { readFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
 import { basename, dirname, resolve as resolvePath } from 'node:path'
 import type { UserConfig } from 'tsdown'
 import { transform } from 'lightningcss'
@@ -103,16 +102,19 @@ export default [
         })
         const classMap: Record<string, string> = {}
         for (const [local, exp] of Object.entries(cssExports ?? {})) classMap[local] = exp.name
-        // One <style data-plugin> per module file; idempotent under re-evaluation.
+        // One <style data-plugin> per module file; updates in place on HMR reload.
         return [
           `const css = ${JSON.stringify(code.toString())};`,
           `const tagId = ${JSON.stringify(`${PLUGIN_ID}/${basename(fileId)}`)};`,
-          'if (typeof document !== \'undefined\' && document.querySelector(\'style[data-plugin-css=\' + JSON.stringify(tagId) + \']\') === null) {',
-          '  const tag = document.createElement(\'style\');',
-          `  tag.dataset.plugin = ${JSON.stringify(PLUGIN_ID)};`,
-          '  tag.dataset.pluginCss = tagId;',
+          'if (typeof document !== \'undefined\') {',
+          '  let tag = document.querySelector(\'style[data-plugin-css=\' + JSON.stringify(tagId) + \']\');',
+          '  if (tag === null) {',
+          '    tag = document.createElement(\'style\');',
+          `    tag.dataset.plugin = ${JSON.stringify(PLUGIN_ID)};`,
+          '    tag.dataset.pluginCss = tagId;',
+          '    document.head.appendChild(tag);',
+          '  }',
           '  tag.textContent = css;',
-          '  document.head.appendChild(tag);',
           '}',
           `export default ${JSON.stringify(classMap)};`,
         ].join('\n')
