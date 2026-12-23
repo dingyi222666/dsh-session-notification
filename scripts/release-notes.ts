@@ -195,6 +195,17 @@ export const RELEASE_NOTES: Record<string, ReleaseNotes> = {
     ],
     fixes: [],
   },
+  '0.3.0': {
+    features: [
+      '- **AI 完成摘要（#28，贡献者 @Angela-lwh）**: 开启浏览器通知后，会话完成时会先立即播放提示音，同时通过宿主路由 `/__session-notification/summary` 调用 dsh 0.4 官方 **Auxiliary Model** 槽位（`session-notification-summary`，默认 `auxiliary` 模型 / `lowest` 推理强度，未配置时回退至默认 Agent 模型）把冗长回复提炼为一行结果摘要；设置栏新增「AI 完成摘要」开关与字数上限（5–60，默认 15；按 CJK 单字 / 非 CJK 单词计），模型不可用、超时（8 s）或返回空时自动回退为截断后的原始回复',
+      '- **通知侧栏专属图标**: 通过 dsh 0.4 的 `settings.section.icon` 槽位为「通知」设置栏注册扬声器图标（`IconSpeakerOutlineRegular` / `IconSpeakerOutlineMedium`），不再回落到外壳默认的齿轮图标',
+    ],
+    fixes: [
+      '- **全面适配 dsh 0.4（`>=0.4.0-alpha.1 <0.5.0-0`）**: 客户端注入迁移至 `uiSession:sessionStatus`，`SessionId` 改从 `@deepseek-ai/dsh-session/types` 导入，当前语言通过 `ctx.locale.getLocale().active` 获取；设置面板开关与数字输入改用官方 `@deepseek-ai/dsh-client-ui-primitives` 的 `Switch` 与 `Input` 原语；devDependencies 对齐 `0.4.0-alpha.1` 及 `@deepseek-ai/dsh-error` / `@deepseek-ai/cordis` peer 依赖',
+      '- **架构重构与精简**: 合并路由与摘要模块为 `src/routes.ts` 与 `src/summary.ts`，移除无用的 `src/schema.ts` 及手写 `Switch` 组件与样式，设置更新统一收敛到 `patchSettings` 通路，净删减 500+ 行代码；`tsdown` HMR 样式注入改为原位更新 `<style>` 标签',
+      '- **文档**: 全面美化并对齐中英文 README（`README.md` / `README.zh.md`），补充 dsh 0.4 安装要求、AI 完成摘要与 Auxiliary Model 说明，以及准确的模型体验与 KV Cache 影响说明',
+    ],
+  },
   '0.2.12': {
     features: [
       '- **音量滑块覆盖完整动态范围（承接 #11）**: 播放链路原本是 `音效 → 音量 → 固定响度增益(×2) → 软限幅器`，而限幅器的阈值是 −1 dB、比 20——增益 2 倍之后，音量 50% 与 100% 送进限幅器的都是远超阈值的信号，输出被钉在同一个电平（0.89 / 0.92，差 0.3 dB），滑块中高档怎么拖都听不出变化。现在改为 `音效 → 固定响度增益 → 软限幅器 → 音量`：归一化仍在音量之前完成（四种音效与自定义音频依旧同等响度、不削波），音量级缩放的是归一化之后的结果，从静音到「链路能干净播出的最大声」线性铺开。默认音量随之从 60% 上调为 100%——旧版 60% 实际输出的就是这个电平，于是不论用户有没有动过滑块，升级后的响度都与原来一致，而滑块现在向下有真实的余量可调节',
